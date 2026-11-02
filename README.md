@@ -1,5 +1,13 @@
 # 社媒助手
 
+> **本仓库说明**
+>
+> 这是基于上游开源项目 [iszhouhua/social-media-copilot](https://github.com/iszhouhua/social-media-copilot) 的衍生版本，沿用其 GPL-3.0 许可证，原始版权归属原作者 Andy Zhou。
+>
+> 本仓库在此基础上做的事：修复抖音网页端改版导致的插件失效、补齐容器化开发环境、提供一键安装脚本与挂载点回归验证脚本。
+>
+> 本仓库作者：monsterbude123
+
 日常工作中，经常会有从需要各社媒平台采集数据的场景，在使用量不大的情况下，手动处理，太麻烦；用其他产品，可能很贵或需要自己配置非常复杂的开发环境。
 
 所以，本人开发了社媒助手插件，只需在浏览器上安装此插件，即可实现数据采集的自给自足。无需进行任何额外的操作！
@@ -87,9 +95,44 @@ pnpm dev
 
 项目运行成功后，打开自己的Chrome浏览器，进入插件管理面板（`chrome://extensions/`）->开启开发者模式->加载未打包的扩展程序->选择`output/chrome-mv3`目录
 
-随后打开插件，并连接服务器端，连接成功后即可通过调用服务器端的 API 获取平台数据了。
-
 项目核心框架为[WXT](https://github.com/wxt-dev/wxt)，具体可见：[WXT文档](https://wxt.dev)
+
+## 容器化开发
+
+仓库内置 [Dev Container](https://containers.dev/) 配置，用 VS Code 打开项目目录后执行
+`Dev Containers: Reopen in Container` 即可获得一致的开发环境。
+
+```bash
+# 容器内构建
+pnpm build          # 产物输出到 output/chrome-mv3
+```
+
+Node 版本钉在 `.nvmrc`，容器内的工具链由 `.devcontainer/setup-toolchain.sh` 安装。
+
+## 一键安装到本机 Chrome
+
+Chrome 137 起 `--load-extension` 命令行开关已被移除，命令行挂载扩展的路子失效。
+`install-to-chrome.cmd` 通过 DevTools 协议的 `Extensions.loadUnpacked` 完成安装：
+
+```powershell
+# 双击 install-to-chrome.cmd，或：
+powershell -ExecutionPolicy Bypass -File .\install-to-chrome.ps1
+```
+
+脚本会关闭当前 Chrome、带调试参数临时重启、装入插件、再以普通方式重新打开。
+装完插件会永久留在你的 Chrome 配置里，以后改了代码重新构建后重跑一次即可覆盖更新。
+
+## 抖音挂载点回归验证
+
+插件靠 DOM 选择器把按钮挂到抖音页面上，抖音一改前端就会**静默失效**——不报错，只是按钮不见了。
+上游最后一次修复停在 2026-08-31，这类问题会反复出现。
+
+```bash
+node scripts/verify-douyin.mjs
+```
+
+脚本连到带调试端口的 Chrome，刷新抖音视频页，检查按钮是否真的渲染出来。
+抖音再次改版导致失效时，用它对比新旧锚点命中数即可定位。
 
 ## Star History
 

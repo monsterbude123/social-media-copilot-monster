@@ -1,7 +1,7 @@
 import { CopyButton, CopyOption } from "@/components/copy/copy-button";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
-import { createSocialMediaCopilotUi, defineSocialMediaCopilotUi } from "@/utils/ui";
+import { defineSocialMediaCopilotUi } from "@/utils/ui";
 import { throttle } from "lodash";
 import { toast } from "sonner";
 import { aweme as awemeApi } from "../api";
@@ -20,6 +20,10 @@ export const Component = (props: {
     setAweme(awemeDetail);
     return awemeDetail;
   }
+
+  // 图文/视频以接口返回的 media_type 为准（media_type === 2 即图文）。
+  // 原本靠页面上 .account-card 的中文文案判断，抖音改版后该元素已下线。
+  const isNote = aweme ? aweme.media_type === 2 : props.type === "note";
 
 
   const handlerDownloadVideo = async () => {
@@ -86,7 +90,7 @@ export const Component = (props: {
 
   return (<>
     <Logo />
-    <Button size="sm" className="text-xs h-8 px-2" onClick={throttle(handlerDownloadVideo, 2000)}>{props?.type === "note" ? "下载图集" : "下载无水印视频"}</Button>
+    <Button size="sm" className="text-xs h-8 px-2" onClick={throttle(handlerDownloadVideo, 2000)}>{isNote ? "下载图集" : "下载无水印视频"}</Button>
     <CopyButton size="sm" className="text-xs h-8 px-2" options={copyOptions} getData={getAweme}>复制视频信息</CopyButton>
     <Button size="sm" className="text-xs h-8 px-2" onClick={throttle(handleOpenDialog, 2000)}>导出评论</Button>
     {props?.isMix && <Button size="sm" className="text-xs h-8 px-2" onClick={throttle(handlerDownloadMix, 2000)}>导出合集</Button>}
@@ -99,65 +103,35 @@ const ui = defineSocialMediaCopilotUi({
   className: "z-50 flex gap-4 bg-transparent mr-8",
   isolateEvents: true,
   anchor: () => {
-    const activeVideo = document.querySelectorAll('div[data-e2e="feed-active-video"] xg-right-grid');
-    return activeVideo?.length > 0 ? activeVideo[activeVideo.length - 1] : document.querySelector('xg-right-grid');
+    // 抖音改版后右侧操作栏挂在 data-e2e="player-container" 下；
+    // 旧版的 data-e2e="feed-active-video" 已经下线，命中数为 0。
+    const scoped = document.querySelectorAll('div[data-e2e="player-container"] xg-right-grid');
+    if (scoped.length > 0) return scoped[scoped.length - 1];
+    const anyGrid = document.querySelectorAll('xg-right-grid');
+    return anyGrid.length > 0 ? anyGrid[anyGrid.length - 1] : null;
   },
   append: "before",
   matches: ["*://www.douyin.com/video/*", "*://www.douyin.com/note/*", (url) => {
-    return url.pathname === "/" || !!url.searchParams.get('modal_id');
+    return /^\d+$/.test(url.searchParams.get('modal_id') ?? "");
   }],
   render: ({ root }) => {
-    if (listenerTimerId) {
-      clearTimeout(listenerTimerId);
-      listenerTimerId = undefined;
+    const pathMatch = location.pathname.match(/^\/(video|note)\/(\d+)$/);
+    const modalId = new URL(location.href).searchParams.get("modal_id");
+    let type: "video" | "note" = "video";
+    let awemeId: string | undefined;
+    if (pathMatch) {
+      type = pathMatch[1] as "video" | "note";
+      awemeId = pathMatch[2];
+    } else if (modalId) {
+      // 从推荐流点开视频时的弹窗形态，作品 ID 挂在 URL 上。
+      awemeId = modalId;
     }
-    if (remove) {
-      remove();
-      remove = undefined;
-    };
-    if (location.pathname === '/') {
-      recommendListener();
-    }
-    const match = location.pathname.match(/^\/(video|note)\/(\d+)$/);
-    let type: any, awemeId: string, isMix: boolean;
-    if (match) {
-      const awemeMix = document.querySelector('div[data-e2e="aweme-mix"]');
-      type = match[1];
-      awemeId = match[2];
-      isMix = !!awemeMix;
-    } else {
-      const activeVideo = document.querySelector("div[data-e2e=\"feed-active-video\"]");
-      if (!activeVideo) return root;
-      awemeId = activeVideo.getAttribute("data-e2e-vid") as string;
-      type = activeVideo.querySelector(".account-card")?.textContent === "图文" ? "note" : "video";
-      isMix = !!activeVideo.querySelector(".mix-detail-container");
-      if (!isMix && activeVideo.querySelector('.under-title-tag')?.textContent?.startsWith('合集')) {
-        isMix = true;
-      }
-    }
+    if (!awemeId) return;
+    // 合集判断：.mix-detail-container 与 .under-title-tag 均已下线，
+    // data-e2e="aweme-mix" 仍在，且其文本以「合集 ·」开头。
+    const isMix = !!document.querySelector('div[data-e2e="aweme-mix"]');
     root.render(<Component type={type} awemeId={awemeId} isMix={isMix} />);
   }
 });
-
-
-/**
- * 监听推荐页视频变化
- */
-let listenerTimerId: number | undefined;
-let remove: (() => void) | undefined;
-const recommendListener = function () {
-  listenerTimerId = window.setInterval(() => {
-    const activeVideo = document.querySelector('div[data-e2e="feed-active-video"] xg-right-grid');
-    if (!activeVideo) {
-      if (location.pathname !== '/') clearInterval(listenerTimerId);
-      return;
-    }
-    if (!activeVideo.hasAttribute('social-media-copilot-dy-video')) {
-      clearInterval(listenerTimerId);
-      createSocialMediaCopilotUi(ui)
-        .then(f => remove = f);
-    }
-  }, 1e3);
-};
 
 export default ui;

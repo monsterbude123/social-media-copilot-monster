@@ -1,0 +1,7 @@
+# Windows 版 git 默认 autocrlf=true，会把 LF 转成 CRLF。
+# 容器内执行的脚本一旦带上 CR，bash 会报 $'\r': command not found。
+* text=auto
+
+*.sh    text eol=lf
+*.bash  text eol=lf
+.nvmrc  text eol=lf

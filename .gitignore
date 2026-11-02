@@ -15,6 +15,14 @@ stats-*.json
 output
 build.sh
 
+# 本地工具产生的工作目录，不应入库
+.chrome-cdp
+.chrome-verify
+.chrome-verify2
+.chrome-verify3
+.zcode
+.video_agent
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

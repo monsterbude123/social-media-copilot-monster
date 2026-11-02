@@ -1,0 +1,11 @@
+{
+	"name": "Node Dev (Universal)",
+
+	"image": "mcr.microsoft.com/devcontainers/universal:6-linux",
+
+	// 显式声明，否则 setup 脚本里写死的用户名校验无从保证
+	"remoteUser": "codespace",
+
+	// 装 Node / npm / pnpm，装项目依赖。Node 版本读项目根目录的 .nvmrc
+	"postCreateCommand": "bash .devcontainer/setup-toolchain.sh"
+}

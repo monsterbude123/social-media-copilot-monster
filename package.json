@@ -17,6 +17,12 @@
     "compile": "tsc --noEmit",
     "postinstall": "wxt prepare"
   },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "spawn-sync"
+    ]
+  },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",
     "@radix-ui/react-alert-dialog": "^1.1.4",
