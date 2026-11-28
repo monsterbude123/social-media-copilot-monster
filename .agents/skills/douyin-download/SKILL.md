@@ -57,6 +57,7 @@ license: MIT
 | `CHROME_PATH` | 否 | chrome.exe 完整路径（默认自动探测） |
 | `DOUYIN_DEBUG_PORT` | 否 | 调试端口起始值（默认 9777，被占自动 +1） |
 | `DOUYIN_PROFILE_DIR` | 否 | 独立 profile 目录（默认系统临时目录，跨运行复用 cookie） |
+| `DOUYIN_CDP_URL` | 否 | **升级接缝**：外部浏览器 CDP 端点（如指纹浏览器）。设置后连它取数据，不再自己起浏览器 |
 
 查找顺序：脚本先从**当前工作目录**向上找 `.agents/.env`（即你所在项目的根配置），
 找不到再看**技能安装目录**下的 `.env`。本项目已配好项目根 `.agents/.env`；
@@ -87,5 +88,7 @@ stdout 是一行 JSON：`{"ok": true, "data": {...}}` 或 `{"ok": false, "error"
 
 - `references/troubleshooting.md` —— 下载失败、风控、短链解析失败、文件名为
   未知作者时读；含 detail 接口参数集与错误码对照
+- `references/escalation.md` —— 经常使用担心风控时读：兜底梯子（人工过验证 →
+  节奏调整 → 指纹浏览器接入）、升级触发器、已证伪的兜底路径、使用红线
 
 > 反馈：本技能随 social-media-copilot 项目维护。发现新问题请补进 references。

@@ -73,6 +73,9 @@ const DOWNLOAD_DIR = opt("--dir") || process.env.DOUYIN_DOWNLOAD_DIR || "";
 const CHROME_PATH_ENV = process.env.CHROME_PATH || "";
 const DEBUG_PORT = Number(process.env.DOUYIN_DEBUG_PORT || 9777);
 const PROFILE_DIR = process.env.DOUYIN_PROFILE_DIR || join(os.tmpdir(), "douyin-download-profile");
+// 升级接缝：指定外部浏览器的 CDP 端点（如指纹浏览器/已开调试口的 Chrome），
+// 设置后脚本不再自己起浏览器，连上去取数据。任何支持 CDP 的浏览器都能接入。
+const CDP_URL = opt("--cdp") || process.env.DOUYIN_CDP_URL || "";
 
 // ---------- 工具 ----------
 function findChrome() {
@@ -142,12 +145,13 @@ async function resolveAwemeId(input) {
 
 function findChromeProc() { /* 见 launchChrome */ }
 
-async function waitForEndpoint(port, timeoutMs = 30000) {
+async function waitForEndpoint(baseUrl, timeoutMs = 30000) {
+  const base = baseUrl.startsWith("http") ? baseUrl : `http://${baseUrl}`;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-      if (v.webSocketDebuggerUrl) return v;
+      const v = await (await fetch(`${base}/json/version`)).json();
+      if (v.webSocketDebuggerUrl) return base;
     } catch { /* 未就绪 */ }
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -229,46 +233,78 @@ async function main() {
   const awemeId = await resolveAwemeId(input);
   log("作品 ID：", awemeId);
 
-  // 起独立 profile 的 Chrome（不碰日常会话；公开作品未登录即可下载）
-  const chrome = findChrome();
-  const port = await findFreePort(DEBUG_PORT);
-  killStaleInstance(PROFILE_DIR);
-  log(`启动 Chrome（端口 ${port}，独立 profile）`);
-  const proc = spawn(chrome, [
-    `--remote-debugging-port=${port}`,
-    "--remote-debugging-address=127.0.0.1",
-    `--user-data-dir=${PROFILE_DIR}`,
-    "--no-first-run",
-    "--no-default-browser-check",
-    "--window-size=1100,700",
-    // 默认无头（远程/无人值守场景不弹窗）。裸 headless 的 UA 带 HeadlessChrome
-    // 标记会被抖音风控拦（实测 "Blocked by"），脚本会用真实 UA 覆盖后才导航；
-    // 风控策略若变化导致失败，加 --show-browser 用有头模式重试。
-    ...(has("--show-browser") ? [] : ["--headless=new"]),
-    "about:blank",
-  ], { stdio: "ignore" });
-  fs.mkdirSync(PROFILE_DIR, { recursive: true });
-  fs.writeFileSync(join(PROFILE_DIR, "agent.pid"), String(proc.pid));
+  // 浏览器来源二选一：外部 CDP 端点（指纹浏览器/已开调试口的 Chrome），
+  // 或自己起独立 profile 的 Chrome（不碰日常会话；公开作品未登录即可下载）
+  const external = Boolean(CDP_URL);
+  let proc = null;
+  const chrome = external ? null : findChrome();
+  const port = external ? null : await findFreePort(DEBUG_PORT);
 
-  let browserOpen = true;
+  let browserOpen = false;
   const killBrowser = () => {
-    if (!browserOpen) return;
+    if (!browserOpen || external) return;
     browserOpen = false;
     // 只按 PID 精确清理自己起的实例，绝不用 /IM 按映像名扫射
     try { execSync(`taskkill /PID ${proc.pid} /T /F`, { stdio: "ignore", timeout: 15000 }); } catch { /* 已退出 */ }
     try { fs.unlinkSync(join(PROFILE_DIR, "agent.pid")); } catch { /* 已删 */ }
   };
 
+  let endpointBase;
+  if (external) {
+    endpointBase = CDP_URL.startsWith("http") ? CDP_URL.replace(/\/$/, "") : `http://${CDP_URL}`;
+    log("使用外部浏览器（CDP）：", endpointBase);
+  } else {
+    killStaleInstance(PROFILE_DIR);
+    log(`启动 Chrome（端口 ${port}，独立 profile${has("--show-browser") ? "" : "，无头"}）`);
+    proc = spawn(chrome, [
+      `--remote-debugging-port=${port}`,
+      "--remote-debugging-address=127.0.0.1",
+      `--user-data-dir=${PROFILE_DIR}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--window-size=1100,700",
+      // 降低自动化痕迹：navigator.webdriver=false（最易被采集的信号）。
+      // 这是常规自动化配置，非对抗性伪装；指纹级对抗不在本技能范围内。
+      "--disable-blink-features=AutomationControlled",
+      // 默认无头（远程/无人值守场景不弹窗）。裸 headless 的 UA 带 HeadlessChrome
+      // 标记会被抖音风控拦（实测 "Blocked by"），脚本会用真实 UA 覆盖后才导航；
+      // 风控策略若变化导致失败，加 --show-browser 用有头模式重试。
+      ...(has("--show-browser") ? [] : ["--headless=new"]),
+      "about:blank",
+    ], { stdio: "ignore" });
+    fs.mkdirSync(PROFILE_DIR, { recursive: true });
+    fs.writeFileSync(join(PROFILE_DIR, "agent.pid"), String(proc.pid));
+    browserOpen = true;
+    endpointBase = `http://127.0.0.1:${port}`;
+  }
+
   try {
-    if (!(await waitForEndpoint(port))) throw new Error("Chrome 调试端点 30 秒未就绪");
-    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    let page = list.find((t) => t.type === "page");
+    if (!(await waitForEndpoint(endpointBase))) {
+      throw new Error(external
+        ? `外部 CDP 端点 30 秒未就绪：${endpointBase}（确认该地址开着且可访问）`
+        : "Chrome 调试端点 30 秒未就绪");
+    }
+    const list = await (await fetch(`${endpointBase}/json/list`)).json();
+    let page = list.find((t) => t.type === "page" && /douyin\.com/.test(t.url || ""))
+      || list.find((t) => t.type === "page");
+    if (!page) {
+      // 外部浏览器可能没有任何已开页面：通过浏览器级 ws 建一个
+      const v = await (await fetch(`${endpointBase}/json/version`)).json();
+      const bconn = connectWs(v.webSocketDebuggerUrl);
+      await bconn.ready;
+      await bconn.send("Target.createTarget", { url: "about:blank" });
+      bconn.ws.close();
+      const l2 = await (await fetch(`${endpointBase}/json/list`)).json();
+      page = l2.find((t) => t.type === "page");
+    }
+    if (!page) throw new Error("浏览器里没有可用页面，且创建失败");
     const conn = connectWs(page.webSocketDebuggerUrl);
     await conn.ready;
 
     // 无头模式下 UA 带 HeadlessChrome 标记，抖音风控据此拦截（实测 "Blocked by"）。
     // 用真实 Chrome 的 UA 覆盖后再导航。有头模式 UA 本来正常，跳过。
-    if (!has("--show-browser")) {
+    // 外部浏览器（指纹浏览器等）的 UA 由它自己管理，不代管。
+    if (!external && !has("--show-browser")) {
       await conn.send("Runtime.enable");
       const ua = await conn.send("Runtime.evaluate", {
         expression: "navigator.userAgent", returnByValue: true,
@@ -286,6 +322,12 @@ async function main() {
     await conn.send("Page.enable");
     await conn.send("Page.navigate", { url: "https://www.douyin.com/" });
     await new Promise((r) => setTimeout(r, 8000));
+
+    // 可观测性：webdriver 状态是风控最易采集的信号，留档排查
+    const wd = await conn.send("Runtime.evaluate", {
+      expression: "String(navigator.webdriver)", returnByValue: true,
+    });
+    log("navigator.webdriver =", wd.result?.result?.value);
 
     // 页面上下文调 detail 接口（同插件参数集；失败重试等 cookie 预热）
     let detail = null;
