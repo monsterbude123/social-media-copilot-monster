@@ -343,24 +343,26 @@ async function main() {
     }
 
     log("完成");
-    reply({
-      ok: true,
-      data: {
-        awemeId: detail.aweme_id || awemeId,
-        author,
-        title: (detail.desc || "").slice(0, 60),
-        dir: DOWNLOAD_DIR,
-        files,
-      },
-    });
+    return {
+      awemeId: detail.aweme_id || awemeId,
+      author,
+      title: (detail.desc || "").slice(0, 60),
+      dir: DOWNLOAD_DIR,
+      files,
+    };
   } finally {
+    // 必须在返回/退出前真正执行：process.exit 会跳过 finally，
+    // 所以清理放在 main 的 finally 里、由顶层在 main 结算后才 reply 退出。
     if (!has("--keep-browser")) killBrowser();
   }
 }
 
-main()
-  .then(() => process.exit(0))
-  .catch((err) => {
-    log("失败");
-    reply({ ok: false, error: (err && err.message) || String(err) }, 1);
-  });
+let payload, code = 0;
+try {
+  payload = { ok: true, data: await main() };
+} catch (err) {
+  log("失败");
+  payload = { ok: false, error: (err && err.message) || String(err) };
+  code = 1;
+}
+reply(payload, code);
