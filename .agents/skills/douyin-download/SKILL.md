@@ -59,7 +59,7 @@ schema 有版本号（当前 1），后续字段演进向后兼容。
 
 | 键 | 必填 | 说明 |
 |---|---|---|
-| `DOUYIN_DOWNLOAD_DIR` | 是 | 下载目录，如 `D:\抖音采集` |
+| `DOUYIN_DOWNLOAD_DIR` | 是 | 下载目录，如 `D:\workspace\ai-video-note\抖音采集` |
 | `CHROME_PATH` | 否 | chrome.exe 完整路径（默认自动探测） |
 | `DOUYIN_DEBUG_PORT` | 否 | 调试端口起始值（默认 9777，被占自动 +1） |
 | `DOUYIN_PROFILE_DIR` | 否 | 独立 profile 目录（默认系统临时目录，跨运行复用 cookie） |

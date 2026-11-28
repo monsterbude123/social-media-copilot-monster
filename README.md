@@ -130,7 +130,7 @@ powershell -ExecutionPolicy Bypass -File .\install-to-chrome.ps1
 选择后文件写入所选目录，**按作者分文件夹**，文件命名为「作者名-视频ID」：
 
 ```
-D:\抖音采集\探影之旅\探影之旅-7668629179985923343.mp4
+D:\workspace\ai-video-note\抖音采集\探影之旅\探影之旅-7668629179985923343.mp4
 ```
 
 同一作者的作品自动聚在一起，插件与 Agent 下载互相去重。每个作品旁会生成
