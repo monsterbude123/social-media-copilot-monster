@@ -142,3 +142,69 @@ node scripts/probe-dom.mjs --port 9444 --url douyin.com
 
 输出里 `selectorHits` 是新旧选择器的命中数对照，`brokenSelectors` 是已失效项，
 `api` 是四个接口的状态，`diagnosis.verdict` 给出结论。
+
+## 定位「是哪个扩展在下载」
+
+Chrome 的下载历史 SQLite 里有 **`by_ext_id` / `by_ext_name`** 字段，
+直接记录是哪个扩展触发的下载——排查「文件名不对」时一眼就能定位：
+
+```bash
+cp "$USER_DATA/Default/History" /tmp/h.db
+sqlite3 /tmp/h.db "
+  SELECT datetime(start_time/1000000-11644473600,'unixepoch','localtime'),
+         target_path, by_ext_name, total_bytes
+  FROM downloads WHERE mime_type LIKE '%video%'
+  ORDER BY start_time DESC LIMIT 8;"
+```
+
+2026-11-28 实测输出（一次就定位到问题）：
+
+```
+2026-11-28 18:45:50|...下载 (21).mp4|社媒助手 - 开源版|2065533
+2026-11-28 17:48:33|...下载 (20).mp4|社媒助手 - 开源版|2065533
+```
+
+`by_ext_name` 是「社媒助手 - 开源版」= **商店版**（ID `ahlgeaindb...`），
+不是本仓库构建的版本。同一时刻本地构建产出的下载记录
+`by_ext_id` 为空——因为 `loadUnpacked` 加载的扩展 Chrome 不记录来源。
+
+**这说明用户一直在测试商店版，本地修复版从未被装上。**
+先确认这一点，再谈修 bug。
+
+## Chrome 158 上商店版无法下载
+
+商店版 v0.1.10 构造的下载参数是：
+
+```js
+{ filename: `${aweme_id}/${desc}.${video.format || 'mp4'}`, url: playUrl, size: data_size }
+```
+
+**含 `size` 字段**，而 `chrome.downloads.download` 的 `DownloadOptions` 没有它
+（`@types/chrome` 的 `DownloadOptions` 里只有 body/saveAs/url/filename/headers/method/conflictAction）。
+实测直接抛错：
+
+```
+Error at parameter 'options': Invalid value for argument 1. Property 'size': Unexpected property.
+```
+
+传 `size` 会失败，只传 `{url, filename}` 才成功。
+
+症状迷惑性极强：**按钮能出现**（挂载点有降级路径），**文件也会生成**，
+但 Chrome 自己按默认名存成「下载 (N).mp4」。
+
+## Chrome 158 + 抖音：图文/视频判定必须用接口字段
+
+`aweme.video.format` 实测返回值：
+
+| 作品 | format | media_type |
+|---|---|---|
+| 影视解说（普通视频） | `dash` | 4 |
+| 即梦 AI 视频 | `mp4` | 4 |
+| 图文 | — | 2 |
+
+`format` 是播放协议名，与容器格式无关。用它当扩展名会被 Chrome 按 MIME 改写。
+固定用 `.mp4`。
+
+`media_type === 2` 才是图文，`4` 是视频。判定图文/视频用这个字段，
+不要读页面文案。
+
