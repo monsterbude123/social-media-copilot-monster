@@ -57,9 +57,9 @@ const opt = (n, d = undefined) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : d;
 };
 const USAGE =
-  "用法：download-douyin.mjs \"<抖音链接或分享文本>\" [--dir <目录>] [--force] [--keep-browser]\n" +
+  "用法：download-douyin.mjs \"<抖音链接或分享文本>\" [--dir <目录>] [--force] [--show-browser]\n" +
   "  下载目录默认读 .agents/.env 的 DOUYIN_DOWNLOAD_DIR；--dir 可临时覆盖。\n" +
-  "  --force 覆盖已存在文件；--keep-browser 下载后不关浏览器（调试用）。";
+  "  默认无头模式（不弹窗）；--force 覆盖已存在文件；--show-browser 显示浏览器窗口（调试用）。";
 if (has("--help")) {
   console.error(USAGE);
   process.exit(0);
@@ -241,6 +241,10 @@ async function main() {
     "--no-first-run",
     "--no-default-browser-check",
     "--window-size=1100,700",
+    // 默认无头（远程/无人值守场景不弹窗）。裸 headless 的 UA 带 HeadlessChrome
+    // 标记会被抖音风控拦（实测 "Blocked by"），脚本会用真实 UA 覆盖后才导航；
+    // 风控策略若变化导致失败，加 --show-browser 用有头模式重试。
+    ...(has("--show-browser") ? [] : ["--headless=new"]),
     "about:blank",
   ], { stdio: "ignore" });
   fs.mkdirSync(PROFILE_DIR, { recursive: true });
@@ -261,6 +265,22 @@ async function main() {
     let page = list.find((t) => t.type === "page");
     const conn = connectWs(page.webSocketDebuggerUrl);
     await conn.ready;
+
+    // 无头模式下 UA 带 HeadlessChrome 标记，抖音风控据此拦截（实测 "Blocked by"）。
+    // 用真实 Chrome 的 UA 覆盖后再导航。有头模式 UA 本来正常，跳过。
+    if (!has("--show-browser")) {
+      await conn.send("Runtime.enable");
+      const ua = await conn.send("Runtime.evaluate", {
+        expression: "navigator.userAgent", returnByValue: true,
+      });
+      const rawUa = ua.result?.result?.value || "";
+      if (/Headless/i.test(rawUa)) {
+        await conn.send("Emulation.setUserAgentOverride", {
+          userAgent: rawUa.replace(/HeadlessChrome/gi, "Chrome"),
+        });
+        log("无头模式：已伪装 UA");
+      }
+    }
 
     // 打开抖音域（拿 cookie 上下文），等待加载稳定
     await conn.send("Page.enable");

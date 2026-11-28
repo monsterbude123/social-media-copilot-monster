@@ -15,19 +15,19 @@ license: MIT
 ## 第一屏：怎么做
 
 - **下载一个作品** = `node .agents/skills/douyin-download/scripts/download-douyin.mjs "<链接或分享文本>"`
-  —— 从仓库根目录运行；成功返回 JSON（含文件路径、字节、作者、标题）
-- **改下载目录** = 编辑项目根 `.agents/.env` 的 `DOUYIN_DOWNLOAD_DIR`（改完即生效，无需重启）
+  —— 从技能安装位置运行；成功返回 JSON（含文件路径、字节、作者、标题）
+- **改下载目录** = 编辑 `.agents/.env` 的 `DOUYIN_DOWNLOAD_DIR`（改完即生效，无需重启）
 - **失败岔路**：
   - 提示未配置下载目录 → 把 `DOUYIN_DOWNLOAD_DIR=D:\你的目录` 加进 `.agents/.env`
   - 拿不到作品数据 → 已删除/私密/需登录的作品，或触发风控；稍后重试或引导用户用插件
   - 短链解析不出 ID → 脚本会自动跟随重定向；仍失败则让用户发完整链接或纯 ID
-  - Chrome 窗口弹出又关闭 → 正常行为（独立 profile 用完即关，不碰日常会话）
+  - 默认无头模式不弹窗口；若风控突然拦截（"Blocked by"），加 `--show-browser` 用有头重试
 
 ## 步骤
 
 1. **解析输入** —— 支持完整链接、`v.douyin.com` 短链、`?modal_id=`、纯数字 ID、
    含 emoji 的整段分享文本；短链自动跟随重定向取作品 ID；完成判据：拿到 10 位以上数字 ID
-2. **起独立浏览器** —— 临时 profile + 调试端口（自动选空闲端口）；
+2. **起独立浏览器** —— 临时 profile + 调试端口（自动选空闲端口）+ 默认无头（不弹窗）；
    完成判据：DevTools 端点就绪
 3. **取作品数据** —— 页面上下文调 detail 接口（未登录可下公开作品，重试 3 次等 cookie 预热）；
    完成判据：`status_code === 0` 且有 `aweme_detail`
@@ -38,7 +38,10 @@ license: MIT
 ## 判断依据（挂在步骤上）
 
 - **Step 2 用独立 profile** —— 不碰用户日常 Chrome 会话与插件配置；
-  会弹出独立 Chrome 窗口，下载完自动关闭（只按 PID 清理自己起的实例）
+  **默认无头模式**（远程/无人值守场景不弹窗），下载完自动关闭
+  （只按 PID 清理自己起的实例）。裸 headless 的 UA 带 HeadlessChrome 标记
+  会被抖音风控拦（实测 "Blocked by"），脚本自动用真实 UA 覆盖后才导航；
+  风控若升级导致失败，加 `--show-browser` 有头重试
 - **Step 3 未登录即可用** —— 公开作品的 detail 接口在未登录页面上下文实测返回
   `status_code: 0`；私密/删除/需登录作品会拿不到数据，属预期失败
 - **Step 3 重试的意义** —— 首次进抖音域 cookie 未预热会拿不到数据；
