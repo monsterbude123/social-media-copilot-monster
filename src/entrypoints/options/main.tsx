@@ -49,7 +49,7 @@ const App = () => {
             <h1 className="text-base font-semibold">下载目录</h1>
             <p className="text-xs text-muted-foreground mt-1">
                 {dirName
-                    ? `文件将保存到所选目录下的「作品 ID / 文件名」结构中。`
+                    ? `文件将保存到所选目录下。`
                     : `当前使用 Chrome 默认下载目录。选择自定义目录后，采集到的文件会直接写入该目录。`}
             </p>
         </div>
@@ -61,6 +61,13 @@ const App = () => {
             {dirName && <Button size="sm" variant="outline" onClick={handleReset} title="恢复默认">
                 <RotateCcw className="h-4 w-4" />
             </Button>}
+        </div>
+        <div>
+            <h1 className="text-base font-semibold">文件命名</h1>
+            <p className="text-xs text-muted-foreground mt-1">
+                下载文件统一命名为「作者名-视频ID」，例如
+                探影之旅-7668629179985923343.mp4。封面为同名 .png，音乐为同名 .mp3。
+            </p>
         </div>
     </div>);
 };

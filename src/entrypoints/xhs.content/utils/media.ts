@@ -3,7 +3,8 @@ import { getImageUrl, getVideoUrl } from "./parse-url";
 export function getPostMedias(noteCard: XhsAPI.NoteCard, mediaTypes: string[] = []): TaskDownloadOption[] {
     if (!mediaTypes.length) return [];
     const list: TaskDownloadOption[] = [];
-    const name = `${noteCard.note_id}/` + getSafeFilename(noteCard.title || noteCard.desc || '无内容');
+    // 文件命名 = 作者-唯一ID（与抖音/快手保持一致）
+    const name = `${getSafeFilename(noteCard.user?.nickname || '未知作者')}-${noteCard.note_id}`;
     if (noteCard.type === 'video') {
         if (mediaTypes.includes('video')) {
             list.push({

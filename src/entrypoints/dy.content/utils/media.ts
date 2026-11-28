@@ -14,7 +14,8 @@ export const postMediaOptions: MediaOption[] = [{
 export function getPostMedias(aweme: DouyinAPI.AwemeDetail, mediaTypes: string[]): TaskDownloadOption[] {
     if (mediaTypes.length === 0) return [];
     const fileInfos: TaskDownloadOption[] = [];
-    const name = `${aweme.aweme_id}/${getSafeFilename(aweme.desc || '无标题')}`;
+    // 文件命名 = 作者-唯一ID（用户要求与作者关联，去掉长标题）
+    const name = `${getSafeFilename(aweme.author?.nickname || '未知作者')}-${aweme.aweme_id}`;
     if (mediaTypes.includes('video')) {
         if (aweme.media_type === 2) {
             aweme.images?.forEach((value, index) => {
