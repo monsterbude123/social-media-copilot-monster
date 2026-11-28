@@ -27,7 +27,9 @@ export function getPostMedias(aweme: DouyinAPI.AwemeDetail, mediaTypes: string[]
             const addr = aweme.video.play_addr;
             let url = `https://www.douyin.com/aweme/v1/play/?video_id=${addr.uri}`;
             fileInfos.push({
-                filename: `${name}.${aweme.video?.format || 'mp4'}`,
+                // 播放网关返回 video/mp4。原先取 aweme.video.format（值是 "dash"，播放协议名而非容器格式），
+                // Chrome 会因不认识该扩展名而改写文件名，自定义目录写入时则真存成 .dash。
+                filename: `${name}.mp4`,
                 url: url,
                 size: addr.data_size
             });

@@ -26,10 +26,14 @@ const Component = (props: {
     const noteCard = await getNoteCard();
     const files = getPostMedias(noteCard, ['video']);
     for (const file of files) {
-      await sendMessage("download", {
+      const ok = await sendMessage("download", {
         filename: file.filename,
         url: file.url,
       });
+      if (!ok) {
+        toast.error("下载失败");
+        return;
+      }
     }
     toast.success("下载成功");
   };

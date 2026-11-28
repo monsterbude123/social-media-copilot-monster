@@ -17,6 +17,7 @@ build.sh
 
 # 本地工具产生的工作目录，不应入库
 .chrome-cdp
+.chrome-dlprobe
 .chrome-verify
 .chrome-verify2
 .chrome-verify3

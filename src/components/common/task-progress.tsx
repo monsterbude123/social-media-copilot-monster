@@ -61,12 +61,11 @@ export const TaskProgress = (props: {
     const handleDownloadData = async () => {
         if (!processor) return;
         const option = await processor.getDataDownloadOption();
-        await sendMessage("download", option)
-            .then(() => {
-                toast.success("下载成功");
-            }).catch(() => {
-                toast.error("下载失败");
-            });
+        // blob: URL 在 service worker 里取不到，把内容一并带过去
+        option.data = await fetch(option.url).then(res => res.arrayBuffer());
+        const ok = await sendMessage("download", option).catch(() => false);
+        if (ok) toast.success("下载成功");
+        else toast.error("下载失败");
         URL.revokeObjectURL(option.url);
     };
 

@@ -30,10 +30,14 @@ export const Component = (props: {
     const aweme = await getAweme();
     const files = getPostMedias(aweme, ["video"]);
     for (const file of files) {
-      await sendMessage("download", {
+      const ok = await sendMessage("download", {
         filename: file.filename,
         url: file.url,
       });
+      if (!ok) {
+        toast.error("下载失败");
+        return;
+      }
     }
     toast.success("下载成功");
   };

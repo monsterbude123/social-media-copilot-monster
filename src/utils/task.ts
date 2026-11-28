@@ -25,6 +25,11 @@ export interface TaskDownloadOption {
     url: string;
     filename: string;
     size?: number;
+    /**
+     * blob: URL 的实际内容。service worker 取不到 blob: URL（它只在创建它的上下文有效），
+     * 由调用方读成字节带过来，走自定义目录时用得上。
+     */
+    data?: ArrayBuffer;
 }
 
 

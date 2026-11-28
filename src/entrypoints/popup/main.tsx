@@ -9,7 +9,7 @@ import dyIcon from "@/assets/icons/dy.png";
 import xhsIcon from "@/assets/icons/xhs.png";
 import ksIcon from "@/assets/icons/ks.png";
 import { Separator } from "@/components/ui/separator";
-import { Book, BookText, BookUser, Bug, CircleUser, GitBranch,  MessageSquareMore, MonitorCheck } from "lucide-react";
+import { Book, BookText, BookUser, Bug, CircleUser, GitBranch, MessageSquareMore, MonitorCheck, Settings } from "lucide-react";
 import ReactDOM from "react-dom/client";
 import { Tabs } from "wxt/browser";
 import { CollapsibleItem, CollapsibleItemProp, Item } from './item';
@@ -99,6 +99,7 @@ const App = () => {
                 <Item icon={ksIcon} title="快手" onClick={() => window.open("https://www.kuaishou.com")} />
             </CollapsibleItem>}
         <Separator />
+        <Item icon={Settings} title="设置" onClick={() => browser.runtime.openOptionsPage()} />
         <Item icon={GitBranch} title="查看源码" iconClassName="text-violet-600" onClick={() => window.open('https://github.com/iszhouhua/social-media-copilot')} />
         <Item icon={Bug} title="提交反馈" iconClassName="text-rose-600" onClick={() => window.open('https://github.com/iszhouhua/social-media-copilot/issues')} />
     </div>);
