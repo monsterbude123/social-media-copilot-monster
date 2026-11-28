@@ -14,8 +14,10 @@ export const postMediaOptions: MediaOption[] = [{
 export function getPostMedias(aweme: DouyinAPI.AwemeDetail, mediaTypes: string[]): TaskDownloadOption[] {
     if (mediaTypes.length === 0) return [];
     const fileInfos: TaskDownloadOption[] = [];
-    // 文件命名 = 作者-唯一ID（用户要求与作者关联，去掉长标题）
-    const name = `${getSafeFilename(aweme.author?.nickname || '未知作者')}-${aweme.aweme_id}`;
+    // 文件命名 = 作者\作者-唯一ID（按作者分文件夹，用户选定；
+    // 与 douyin-download 技能同构，两套工具产物互相去重）
+    const authorDir = getSafeFilename(aweme.author?.nickname || '未知作者') || '未知作者';
+    const name = `${authorDir}/${authorDir}-${aweme.aweme_id}`;
     if (mediaTypes.includes('video')) {
         if (aweme.media_type === 2) {
             aweme.images?.forEach((value, index) => {

@@ -49,7 +49,7 @@ const App = () => {
             <h1 className="text-base font-semibold">下载目录</h1>
             <p className="text-xs text-muted-foreground mt-1">
                 {dirName
-                    ? `文件将保存到所选目录下。`
+                    ? `文件将保存到 所选目录\\作者名\\ 下，按作者分文件夹。`
                     : `当前使用 Chrome 默认下载目录。选择自定义目录后，采集到的文件会直接写入该目录。`}
             </p>
         </div>
@@ -65,8 +65,9 @@ const App = () => {
         <div>
             <h1 className="text-base font-semibold">文件命名</h1>
             <p className="text-xs text-muted-foreground mt-1">
-                下载文件统一命名为「作者名-视频ID」，例如
-                探影之旅-7668629179985923343.mp4。封面为同名 .png，音乐为同名 .mp3。
+                按作者分文件夹，文件名为「作者名-视频ID」：例如
+                探影之旅\探影之旅-7668629179985923343.mp4。封面为同名 .png，音乐为同名 .mp3。
+                每个作品旁生成同名 .json 元数据（作者/标题/标签/原链/时间/大小）。
             </p>
         </div>
     </div>);

@@ -3,8 +3,9 @@ import { getImageUrl, getVideoUrl } from "./parse-url";
 export function getPostMedias(noteCard: XhsAPI.NoteCard, mediaTypes: string[] = []): TaskDownloadOption[] {
     if (!mediaTypes.length) return [];
     const list: TaskDownloadOption[] = [];
-    // 文件命名 = 作者-唯一ID（与抖音/快手保持一致）
-    const name = `${getSafeFilename(noteCard.user?.nickname || '未知作者')}-${noteCard.note_id}`;
+    // 文件命名 = 作者\作者-唯一ID（按作者分文件夹，与抖音/快手一致）
+    const authorDir = getSafeFilename(noteCard.user?.nickname || '未知作者') || '未知作者';
+    const name = `${authorDir}/${authorDir}-${noteCard.note_id}`;
     if (noteCard.type === 'video') {
         if (mediaTypes.includes('video')) {
             list.push({

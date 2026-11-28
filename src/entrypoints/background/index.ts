@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { getDirectoryHandle, writeFileToDirectory } from "@/utils/download-dir";
+import { getDirectoryHandle, writeFileToDirectory, writeMetadataSidecar } from "@/utils/download-dir";
 
 export default defineBackground(() => {
     onMessage('openPopup', () => {
@@ -58,7 +58,12 @@ async function downloadFile(option: TaskDownloadOption): Promise<boolean> {
     const dir = await getDirectoryHandle();
     if (dir) {
         try {
-            await writeFileToDirectory(dir, option.filename, option.url, option.data);
+            const bytes = await writeFileToDirectory(dir, option.filename, option.url, option.data);
+            if (option.meta) {
+                // 元数据 sidecar 写失败不影响媒体文件本身，仅留档报错
+                await writeMetadataSidecar(dir, option.filename, bytes, option.meta)
+                    .catch((err) => console.error('[download] 元数据 sidecar 写入失败', err));
+            }
             return true;
         } catch (err) {
             console.error('[download] 写入自定义目录失败，回退到默认下载目录', err);

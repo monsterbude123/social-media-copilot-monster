@@ -127,10 +127,15 @@ powershell -ExecutionPolicy Bypass -File .\install-to-chrome.ps1
 默认使用 Chrome 的下载目录。若要采集到 D 盘等指定位置，点插件图标 →「设置」，
 在打开的设置页选择目标目录即可（需授权一次）。
 
-选择后文件写入所选目录，统一命名为「作者名-视频ID」，例如：
+选择后文件写入所选目录，**按作者分文件夹**，文件命名为「作者名-视频ID」：
+
 ```
-D:\抖音采集\探影之旅-7668629179985923343.mp4
+D:\抖音采集\探影之旅\探影之旅-7668629179985923343.mp4
 ```
+
+同一作者的作品自动聚在一起，插件与 Agent 下载互相去重。每个作品旁会生成
+同名 `.json` 元数据（作者、标题、标签、原链、下载时间、大小、SHA-256），
+Civitai 式 sidecar——文件夹整体搬移后溯源信息不丢。
 
 技术上用的是 File System Access API：`chrome.downloads.download` 只接受相对于
 Chrome 下载目录的路径，绝对路径会直接报 `Invalid filename`，无法指定到目录之外。

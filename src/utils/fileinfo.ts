@@ -6,6 +6,17 @@ export function getSafeFilename(name: string): string {
     return name.replace(regexp, "").substring(0, 20);
 }
 
+export function parseTags(desc?: string | null): string[] {
+    // 抖音标签形如 "#话题A#话题B"（无空格分隔）；小红书话题带 [话题] 后缀，一并去掉
+    if (!desc) return [];
+    const out: string[] = [];
+    for (const m of desc.matchAll(/#([^#\s@【\[]+)/g)) {
+        const t = m[1].replace(/\[话题\]$/, "").trim();
+        if (t) out.push(t);
+    }
+    return out;
+}
+
 export function getFilePath(filename: string): string {
     if (filename.endsWith('/') || !filename.includes('/')) return filename;
     return filename.substring(0, filename.lastIndexOf('/') + 1);

@@ -30,6 +30,21 @@ export interface TaskDownloadOption {
      * 由调用方读成字节带过来，走自定义目录时用得上。
      */
     data?: ArrayBuffer;
+    /**
+     * 元数据 sidecar：background 会写入与媒体同目录同名 .json。
+     * sha256 字段留空——WebCrypto 无流式哈希，大文件整载会内存尖峰；
+     * 需要哈希时由 douyin-download 技能补全（node:crypto 增量哈希）。
+     */
+    meta?: {
+        platform: "douyin" | "xhs" | "ks";
+        contentId: string;
+        author?: string;
+        title?: string;
+        tags?: string[];
+        originalUrl?: string;
+        canonicalUrl?: string;
+        mediaType?: "video" | "gallery";
+    };
 }
 
 

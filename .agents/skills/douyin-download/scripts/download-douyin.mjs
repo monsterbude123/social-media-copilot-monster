@@ -12,6 +12,7 @@
  */
 
 import { spawn, execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import { createServer } from "node:net";
@@ -106,6 +107,29 @@ function sanitizeName(name) {
   return (name || "").replace(/[^\w.\-\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u0370-\u03ff\u0600-\u06ff\u00c0-\u00ff]/g, "").slice(0, 20);
 }
 
+function parseTags(desc) {
+  // 抖音标签形如 "#了不起的精讲团#影视解说#识骨寻踪"（无空格分隔）；
+  // 小红书的话题带 [话题] 后缀，一并去掉
+  if (!desc) return [];
+  const out = [];
+  for (const m of desc.matchAll(/#([^#\s@【\[]+)/g)) {
+    const t = m[1].replace(/\[话题\]$/, "").trim();
+    if (t) out.push(t);
+  }
+  return out;
+}
+
+function sha256File(filePath) {
+  // node:crypto 增量哈希，内存安全（大文件适用）
+  return new Promise((resolveP, rejectP) => {
+    const h = createHash("sha256");
+    fs.createReadStream(filePath)
+      .on("data", (c) => h.update(c))
+      .on("end", () => resolveP(h.digest("hex")))
+      .on("error", rejectP);
+  });
+}
+
 function extractTextUrl(input) {
   const m = String(input).match(/https?:\/\/[^\s"'<>]+/);
   return m ? m[0] : String(input).trim();
@@ -114,13 +138,15 @@ function extractTextUrl(input) {
 async function resolveAwemeId(input) {
   const raw = String(input).trim();
   // 直接就是 ID
-  if (/^\d{10,}$/.test(raw)) return raw;
+  if (/^\d{10,}$/.test(raw)) {
+    return { id: raw, sourceUrl: `https://www.douyin.com/video/${raw}` };
+  }
   let url = extractTextUrl(raw);
   // 完整链接或弹窗链接
   let m = url.match(/(?:video|note)\/(\d{10,})/);
-  if (m) return m[1];
+  if (m) return { id: m[1], sourceUrl: url };
   m = url.match(/modal_id=(\d{10,})/);
-  if (m) return m[1];
+  if (m) return { id: m[1], sourceUrl: url };
   // 短链：跟随重定向拿最终地址（手机分享出来的是 v.douyin.com）
   log("短链解析：", url);
   const res = await fetch(url, {
@@ -133,13 +159,13 @@ async function resolveAwemeId(input) {
   const finalUrl = res.url || "";
   log("重定向到：", finalUrl);
   m = finalUrl.match(/(?:video|note)\/(\d{10,})/);
-  if (m) return m[1];
+  if (m) return { id: m[1], sourceUrl: url };
   m = finalUrl.match(/modal_id=(\d{10,})/);
-  if (m) return m[1];
+  if (m) return { id: m[1], sourceUrl: url };
   // 部分分享页把 ID 藏在 HTML 里
   const html = await res.text().catch(() => "");
   m = html.match(/(?:video|note)\/(\d{10,})/);
-  if (m) return m[1];
+  if (m) return { id: m[1], sourceUrl: url };
   throw new Error(`无法从链接解析出作品 ID：${url} → ${finalUrl || "(无重定向)"}`);
 }
 
@@ -184,12 +210,14 @@ async function streamToFile(url, filePath, headers = {}, label = "") {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const out = fs.createWriteStream(filePath);
   const writer = res.body.getReader();
+  const hash = createHash("sha256");
   let bytes = 0;
   let nextReport = 10 * 1024 * 1024;
   while (true) {
     const { done, value } = await writer.read();
     if (done) break;
     bytes += value.byteLength;
+    hash.update(Buffer.from(value));
     if (label && bytes >= nextReport) {
       log(`${label} 已下 ${Math.round(bytes / 1024 / 1024)} MB`);
       nextReport += 10 * 1024 * 1024;
@@ -200,7 +228,7 @@ async function streamToFile(url, filePath, headers = {}, label = "") {
   }
   out.end();
   await new Promise((r) => out.on("close", r));
-  return bytes;
+  return { bytes, sha256: hash.digest("hex") };
 }
 
 // 清理同 profile 的残留 Chrome 实例：上一次 --keep-browser 或异常退出留下的
@@ -230,7 +258,7 @@ async function main() {
     );
   }
   const input = args[0];
-  const awemeId = await resolveAwemeId(input);
+  const { id: awemeId, sourceUrl } = await resolveAwemeId(input);
   log("作品 ID：", awemeId);
 
   // 浏览器来源二选一：外部 CDP 端点（指纹浏览器/已开调试口的 Chrome），
@@ -364,7 +392,8 @@ async function main() {
 
     const author = detail.author?.nickname || "未知作者";
     const safeAuthor = sanitizeName(author) || "未知作者";
-    const base = `${safeAuthor}-${detail.aweme_id || awemeId}`;
+    // 目录组织（用户选定）：按作者分文件夹；文件名仍含唯一 ID 保证可重组织
+    const base = `${safeAuthor}/${safeAuthor}-${detail.aweme_id || awemeId}`;
     fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
     const abs = (f) => join(DOWNLOAD_DIR, f);
 
@@ -373,15 +402,19 @@ async function main() {
       const target = abs(filename);
       if (fs.existsSync(target) && !has("--force")) {
         log("已存在，跳过：", filename);
-        files.push({ path: target, bytes: fs.statSync(target).size, skipped: true });
+        const st = fs.statSync(target);
+        files.push({
+          file: filename.split("/").pop(), bytes: st.size,
+          sha256: await sha256File(target), skipped: true,
+        });
         return;
       }
       log("下载：", filename);
-      const bytes = await streamToFile(url, target, {
+      const { bytes, sha256 } = await streamToFile(url, target, {
         Referer: "https://www.douyin.com/",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
       }, filename);
-      files.push({ path: target, bytes });
+      files.push({ file: filename.split("/").pop(), bytes, sha256 });
     };
 
     if (detail.media_type === 2 && Array.isArray(detail.images) && detail.images.length) {
@@ -404,12 +437,43 @@ async function main() {
       );
     }
 
+    // 元数据 sidecar（Civitai 模式）：与媒体同目录同名 .json。
+    // path 相对于 sidecar 自身，文件夹整体搬移后溯源信息不丢。
+    const anySkipped = files.some((f) => f.skipped);
+    const authorDir = base.split("/")[0];
+    const firstPath = abs(`${authorDir}/${files[0].file}`);
+    const sidecar = {
+      schema: 1,
+      platform: "douyin",
+      contentId: detail.aweme_id || awemeId,
+      author,
+      title: detail.desc || "",
+      tags: parseTags(detail.desc),
+      originalUrl: sourceUrl,
+      canonicalUrl: `https://www.douyin.com/video/${detail.aweme_id || awemeId}`,
+      mediaType: detail.media_type === 2 ? "gallery" : "video",
+      downloadedAt: anySkipped
+        ? new Date(fs.statSync(firstPath).mtime).toISOString()
+        : new Date().toISOString(),
+      files: files.map((f) => ({
+        file: f.file, bytes: f.bytes, sha256: f.sha256,
+      })),
+    };
+    const sidecarPath = abs(`${base}.json`);
+    if (anySkipped && fs.existsSync(sidecarPath)) {
+      log("元数据已存在：", `${base}.json`);
+    } else {
+      fs.writeFileSync(sidecarPath, JSON.stringify(sidecar, null, 2) + "\n");
+      log("元数据：", `${base}.json`);
+    }
+
     log("完成");
     return {
       awemeId: detail.aweme_id || awemeId,
       author,
       title: (detail.desc || "").slice(0, 60),
       dir: DOWNLOAD_DIR,
+      sidecar: `${base}.json`,
       files,
     };
   } finally {

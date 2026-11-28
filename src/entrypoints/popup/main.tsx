@@ -84,7 +84,7 @@ const ConfigSection = () => {
 
     return (<CollapsibleItem icon={FolderCog} title="当前配置" iconClassName="text-sky-600" items={[
         { icon: FolderOpen, title: `下载目录：${dirName ?? 'Chrome 默认'}` },
-        { icon: Info, title: '文件命名：作者-视频ID' },
+        { icon: Info, title: '组织：按作者分文件夹' },
         { icon: Info, title: `版本：v${version}` },
     ]} />);
 };
