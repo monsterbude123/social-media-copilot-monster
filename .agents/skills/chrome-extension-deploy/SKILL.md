@@ -8,8 +8,7 @@ license: MIT
 
 把本地构建的扩展装进 Chrome，并确认它真的生效了。
 
-> 本副本维护于本仓库 `.agents/skills/`，是**主副本**；
-> 全局副本（`~/.agents/skills/chrome-extension-deploy`）为跨项目分发的镜像，改动先落这里。
+> 本副本维护于本仓库 `.agents/skills/`，是**唯一副本**（原全局镜像已删除）。
 > 最初的实战经验来自本项目（social-media-copilot）的扩展部署与排障。
 
 **边界**：只管「装 + 验 + 部署到日常浏览器」。

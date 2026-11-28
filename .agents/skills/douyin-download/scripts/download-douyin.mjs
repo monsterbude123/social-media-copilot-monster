@@ -173,7 +173,7 @@ function connectWs(url) {
   return { ws, send, ready };
 }
 
-async function streamToFile(url, filePath, headers = {}) {
+async function streamToFile(url, filePath, headers = {}, label = "") {
   const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`下载失败：HTTP ${res.status}`);
   if (!res.body) throw new Error("下载失败：响应无内容流");
@@ -181,10 +181,15 @@ async function streamToFile(url, filePath, headers = {}) {
   const out = fs.createWriteStream(filePath);
   const writer = res.body.getReader();
   let bytes = 0;
+  let nextReport = 10 * 1024 * 1024;
   while (true) {
     const { done, value } = await writer.read();
     if (done) break;
     bytes += value.byteLength;
+    if (label && bytes >= nextReport) {
+      log(`${label} 已下 ${Math.round(bytes / 1024 / 1024)} MB`);
+      nextReport += 10 * 1024 * 1024;
+    }
     if (!out.write(Buffer.from(value))) {
       await new Promise((r) => out.once("drain", r));
     }
@@ -192,6 +197,24 @@ async function streamToFile(url, filePath, headers = {}) {
   out.end();
   await new Promise((r) => out.on("close", r));
   return bytes;
+}
+
+// 清理同 profile 的残留 Chrome 实例：上一次 --keep-browser 或异常退出留下的
+// 实例会占住 profile，本次启动会被移交而调试端口打不开（静默失败）。
+// 用 pidfile + 进程名核验（防 PID 复用误杀），绝不按映像名扫射。
+function killStaleInstance(profileDir) {
+  const pidfile = join(profileDir, "agent.pid");
+  try {
+    const oldPid = fs.readFileSync(pidfile, "utf8").trim();
+    if (!/^\d+$/.test(oldPid)) return;
+    const out = execSync(`tasklist /FI "PID eq ${oldPid}" /FO CSV /NH`, {
+      encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"],
+    });
+    if (!/chrome\.exe/i.test(out)) { fs.unlinkSync(pidfile); return; }
+    log(`清理残留实例 PID ${oldPid}`);
+    try { execSync(`taskkill /PID ${oldPid} /T /F`, { stdio: "ignore", timeout: 20000 }); } catch { /* 已退出 */ }
+    fs.unlinkSync(pidfile);
+  } catch { /* 无 pidfile 或已清理 */ }
 }
 
 // ---------- 主流程 ----------
@@ -209,6 +232,7 @@ async function main() {
   // 起独立 profile 的 Chrome（不碰日常会话；公开作品未登录即可下载）
   const chrome = findChrome();
   const port = await findFreePort(DEBUG_PORT);
+  killStaleInstance(PROFILE_DIR);
   log(`启动 Chrome（端口 ${port}，独立 profile）`);
   const proc = spawn(chrome, [
     `--remote-debugging-port=${port}`,
@@ -219,6 +243,8 @@ async function main() {
     "--window-size=1100,700",
     "about:blank",
   ], { stdio: "ignore" });
+  fs.mkdirSync(PROFILE_DIR, { recursive: true });
+  fs.writeFileSync(join(PROFILE_DIR, "agent.pid"), String(proc.pid));
 
   let browserOpen = true;
   const killBrowser = () => {
@@ -226,6 +252,7 @@ async function main() {
     browserOpen = false;
     // 只按 PID 精确清理自己起的实例，绝不用 /IM 按映像名扫射
     try { execSync(`taskkill /PID ${proc.pid} /T /F`, { stdio: "ignore", timeout: 15000 }); } catch { /* 已退出 */ }
+    try { fs.unlinkSync(join(PROFILE_DIR, "agent.pid")); } catch { /* 已删 */ }
   };
 
   try {
@@ -291,7 +318,7 @@ async function main() {
       const bytes = await streamToFile(url, target, {
         Referer: "https://www.douyin.com/",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
-      });
+      }, filename);
       files.push({ path: target, bytes });
     };
 

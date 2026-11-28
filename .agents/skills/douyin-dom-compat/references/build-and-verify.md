@@ -126,11 +126,11 @@ gh api repos/<owner>/<repo>/pulls -X POST \
 
 注意：`gh pr create` 在本仓库报 `Head sha can't be blank`，用 `gh api` 的 REST 接口能成功。
 
-## 持久安装扩展：可自动化，完整 recipe 在全局技能
+## 持久安装扩展：可自动化，完整 recipe 在 chrome-extension-deploy 技能
 
 **实测（2026-11-28）持久安装走 UI 加载，且可以全程自动化**——
-包括原生目录选择器。完整 recipe（含坑位清单）见全局技能
-`~/.agents/skills/chrome-extension-deploy/references/cdp-protocol.md` 的
+包括原生目录选择器。完整 recipe（含坑位清单）见本仓库技能
+`.agents/skills/chrome-extension-deploy/references/cdp-protocol.md` 的
 「UI 加载是可以自动化的」一节。要点：
 
 1. 激活 Chrome → PrintWindow 截图量坐标 → 点「加载未打包的扩展程序」

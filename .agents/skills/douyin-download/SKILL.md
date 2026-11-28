@@ -46,7 +46,7 @@ license: MIT
 - **命名与插件一致** —— 两套工具下载同一作品产生相同文件名，
   下载目录相同时自动跳过已存在文件，不会重复占空间
 
-## 配置（.agents/.env，项目根目录）
+## 配置（三级 .env 链：系统环境变量 > 项目根 .agents/.env > 技能目录 .env）
 
 | 键 | 必填 | 说明 |
 |---|---|---|
@@ -55,21 +55,27 @@ license: MIT
 | `DOUYIN_DEBUG_PORT` | 否 | 调试端口起始值（默认 9777，被占自动 +1） |
 | `DOUYIN_PROFILE_DIR` | 否 | 独立 profile 目录（默认系统临时目录，跨运行复用 cookie） |
 
-缺 `DOUYIN_DOWNLOAD_DIR` 时脚本会报错并给出要加的确切行——引导用户去项目根
-`.agents/.env` 配置（对照本技能目录下 `.env.example`）。
+查找顺序：脚本先从**当前工作目录**向上找 `.agents/.env`（即你所在项目的根配置），
+找不到再看**技能安装目录**下的 `.env`。本项目已配好项目根 `.agents/.env`；
+其他项目/机器部署时，把 `.env.example` 的内容复制到对应位置改值即可。
+
+缺 `DOUYIN_DOWNLOAD_DIR` 时脚本会报错并给出要加的确切行——引导用户去对应位置配置
+（对照本技能目录下 `.env.example`）。
 
 ## §4 脚本
 
 **直接执行下面的命令，不要先读脚本源码**；命令报错或输出不符合预期时才读源码，
 参数不确定先跑 `--help`，不要靠读源码猜参数。
 
-脚本位于仓库 `.agents/skills/douyin-download/scripts/download-douyin.mjs`，
-Node ESM ≥ 20.12，零依赖，从仓库根目录运行：
+脚本位于**本技能安装目录**的 `scripts/download-douyin.mjs`（宿主会告知安装位置），
+Node ESM ≥ 20.12，零依赖。已展开的真实示例（本仓库内的安装位置）：
 
 ```bash
 node .agents/skills/douyin-download/scripts/download-douyin.mjs "https://v.douyin.com/xxxx/"
 node .agents/skills/douyin-download/scripts/download-douyin.mjs "https://www.douyin.com/video/7668629179985923343" --dir "D:\其他目录"
 ```
+
+技能装到别处时，把上面两行的脚本路径换成宿主告知的安装位置即可，其余不变。
 
 stdout 是一行 JSON：`{"ok": true, "data": {...}}` 或 `{"ok": false, "error": "..."}`。
 其他日志走 stderr。
