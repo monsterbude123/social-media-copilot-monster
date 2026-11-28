@@ -126,38 +126,36 @@ gh api repos/<owner>/<repo>/pulls -X POST \
 
 注意：`gh pr create` 在本仓库报 `Head sha can't be blank`，用 `gh api` 的 REST 接口能成功。
 
-## 持久安装扩展：只能人点，且会踩这几个坑
+## 持久安装扩展：可自动化，完整 recipe 在全局技能
 
-### 铁律
+**实测（2026-11-28）持久安装走 UI 加载，且可以全程自动化**——
+包括原生目录选择器。完整 recipe（含坑位清单）见全局技能
+`~/.agents/skills/chrome-extension-deploy/references/cdp-protocol.md` 的
+「UI 加载是可以自动化的」一节。要点：
 
-`Extensions.loadUnpacked` **不持久**，Chrome 重启即失效。
-持久安装只有一条路：`chrome://extensions` → 「加载已打包的扩展程序」。
+1. 激活 Chrome → PrintWindow 截图量坐标 → 点「加载未打包的扩展程序」
+2. 目录选择器里 **`Alt+D` 聚焦地址栏粘贴路径**（别往「文件夹名」框填完整路径，
+   Chrome 会把它当文件夹名，OneDrive 重定向下变成 `~\OneDrivePictures` 报错）
+3. 「选择文件夹」按钮用 UIA 定位：`ControlType.Pane` 且 `AutomationId` 为 `1`
+   （`2` 是「取消」），按其真实矩形中心点击
+4. 装完用**零点击方案**验证：正常启动 + 剪贴板导航 + PrintWindow 截图看按钮
 
-**这个原生目录选择器无法自动化**（实测 2026-11-28）：
-点击按钮后不触发 `Page.fileChooserOpened`，页面里也没有隐藏的 `input[type=file]`，
-因为对话框是浏览器进程画的系统窗口，CDP 够不着。必须由人在系统对话框里选目录。
+⚠️ `loadUnpacked` 的持久性**未确证**——早前「不持久」的结论证据通道被污染
+（调试实例的 user-data-dir 路径含空格被拆分，实际跑在空 profile 上），
+别引用旧结论。持久安装走 UI 加载。
 
-### 可以自动化的部分
+### 误判教训：先自证测量通道干净
 
-`chrome://extensions` 页面在 CDP 下**要等渲染完才能读到 DOM**——
-页面加载后立刻探测会得到 `totalButtons: 0`，等 9 秒才拿得到。
-（之前误判成「该页面无法自动化」，其实是探得太早。）
-
-自动化能做的是：
-
-1. 打开 `chrome://extensions`
-2. 等 9 秒
-3. 递归穿透所有 shadow root 找 `#devMode` 开关，CDP 派发鼠标事件点击
-4. **开发者模式不开，「加载未打包的扩展程序」按钮 `visible: false`**
-5. 点该按钮 → **弹出原生对话框，人工选目录**
-
-`#devMode` 的位置（1440 宽窗口）：`(1203, 28)`；
-`#loadUnpacked` 点击后的位置：`(106, 84)`。
+曾花数小时断言「重启后扩展不加载」，根因是验证用的调试实例
+`--user-data-dir=C:\...\User Data`（路径含空格）被拆分，Chrome 实际跑在
+新建的空 profile 上。铁证：target 列表出现 `http://data/` 页面。
+断言「X 没生效」前，先确认测量工具指向正确的对象。
 
 ### 多用户 Chrome：先搞清装到哪个 profile
 
-Chrome 用户数据目录下有多个 profile（`Default` = 用户1、`Profile 1` = mutoubiao…）。
-`Local State` 里 `profile.last_used` 指明上次用的是哪个。
+Chrome 用户数据目录下有多个 profile。`Local State` 里 `profile.last_used`
+指明上次用的是哪个；每个 profile 的 `gaia_name` 才是用户看到的显示名
+（如 `Default` 目录的显示名可能是「JayMoon」）。
 
 查某个 profile 有哪些扩展：
 
@@ -178,13 +176,17 @@ for(const d of fs.readdirSync(base)){
 （后者 `extensions.settings` 恒为空）。
 
 `Secure Preferences` 有 `protection.macs` HMAC 签名，
-**手改会被 Chrome 拒绝并重置整个扩展列表**，不要尝试。
+**手改会被 Chrome 拒绝并重置整个扩展列表**（2026-11-28 实测：
+改一个 path 字段导致 13 个扩展被重置，从备份恢复才救回来）。
+绝对不要用 `ConvertFrom-Json` 重写整个文件——那会破坏全部 HMAC。
+要么不碰它，要么改前先备份、且只做字节级字符串替换。
 
 ### 装了之后怎么确认装的是哪个版本
 
-看下载历史的 `by_ext_id`（见 `dom-drift-history.md`）：
+最直接：`chrome://extensions` 截图看卡片上的 ID。
 本仓库构建的版本 ID 是 `meekcaifbpppmilodfmlbjmpaompobmo`，
 商店版是 `ahlgeaindbdacjbpapjmdcdeandimhhn`。
 
-`loadUnpacked` 加载的扩展在下载历史里 `by_ext_id` **为空**——
-这是区分「临时加载」和「持久安装」最直接的信号。
+下载历史的 `by_ext_id` 也能区分（见 `dom-drift-history.md`），
+但注意：来自 `loadUnpacked` 会话的下载 `by_ext_id` 为空；
+UI 持久安装的下载 `by_ext_id` 记录情况未实测。
