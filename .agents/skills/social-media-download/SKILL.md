@@ -1,6 +1,6 @@
 ---
 name: social-media-download
-description: 社媒视频采集统一技能——用户发来抖音/B站链接（短链、完整链接、BV/av号、带emoji分享文本均可），Agent 直接下载视频/图集到配置目录（作者文件夹 + Civitai 式元数据 sidecar），不经插件、不碰用户日常浏览器。另承载插件路线维护知识（扩展部署到 Chrome、抖音改版 DOM 诊断）。适用于「下载这个抖音视频」「下载这个B站视频」「把这个链接的视频下下来」「发链接给 Agent」「无水印下载」，以及「装扩展」「扩展部署」「抖音改版按钮不出现」「选择器失效」。触发词：下载抖音、下载B站、抖音链接、b23.tv、BV号、v.douyin.com、无水印、图集下载、装扩展、抖音改版、data-e2e。
+description: 社媒视频采集统一技能——用户发来抖音/B站/百度小视频链接（短链、完整链接、BV/av号、带emoji分享文本、百度 vsearch 聚合页均可），Agent 直接下载视频/图集到配置目录（作者文件夹 + Civitai 式元数据 sidecar），不经插件、不碰用户日常浏览器。另承载插件路线维护知识（扩展部署到 Chrome、抖音改版 DOM 诊断）。适用于「下载这个抖音视频」「下载这个B站视频」「下载百度视频」「把这个链接的视频下下来」「发链接给 Agent」「无水印下载」，以及「装扩展」「扩展部署」「抖音改版按钮不出现」「选择器失效」。触发词：下载抖音、下载B站、百度视频、百度小视频、抖音链接、b23.tv、BV号、v.douyin.com、vsearch、无水印、图集下载、装扩展、抖音改版、data-e2e。
 license: MIT
 ---
 
@@ -18,6 +18,7 @@ license: MIT
 |---|---|---|
 | 抖音 | 独立 profile 无头 Chrome（页面上下文取数据，未登录可下公开作品） | 强风控，yt-dlp 无官方 extractor |
 | B站 | yt-dlp extractor（WBI 签名/DASH 合流由上游维护） | 匿名实测 1080p；**插件不支持 B站，本技能是 B站采集的唯一通道** |
+| 百度 | 无头 Chrome 提取聚合页埋点里的原链 → **复用对应平台流水线** | vsearch 聚合页是搬运壳（MSE 播放、无直链）；目前仅原链为 B 站的「B站精选」来源可下 |
 
 命名与产物（两平台一致，与插件互相去重）：**按作者分文件夹**，
 `作者名\作者名-唯一ID.mp4` + 同名 `.json` sidecar（作者/标题/标签/原链/下载时间/大小/SHA-256，
@@ -56,7 +57,13 @@ stdout 一行 JSON：`{"ok": true, "data": {...}}` / `{"ok": false, "error": "..
 
 - **路由只认链接特征** —— douyin/iesdouyin/v.douyin/纯数字ID → 抖音脚本
   （`scripts/download-douyin.mjs`）；b23.tv/bilibili.com/BV/av → B站脚本
-  （`scripts/download-bilibili.mjs`）；都认不出 → 报错并提示用 yt-dlp 探测新平台
+  （`scripts/download-bilibili.mjs`）；baidu.com → 百度脚本（`scripts/download-baidu.mjs`）；
+  都认不出 → 报错并提示用 yt-dlp 探测新平台
+- **百度是聚合壳，不直接下载** —— vsearch 聚合页静态 HTML 无数据（实测 0 个媒体直链）、
+  播放走 MSE、yt-dlp 不支持；策略是无头 Chrome 播放页面，从播放埋点的 `loc` 提取原链
+  （实测：埋点 duration 186.317 与 B站 `-J` 的 186.316 完全一致，证明提取的就是当前视频），
+  再复用对应平台脚本（sidecar `originalUrl` 记录用户给的百度链接）。
+  原链非 B站（haokan/v.baidu）→ 报错并给出 loc；缺 `--autoplay-policy` 时埋点不产生
 - **两平台引擎互不复用** —— 抖音强风控必须走浏览器（页面上下文签名、UA 伪装、
   未登录可下公开作品）；B站走 yt-dlp（签名/DASH 由上游维护）。
   扩展新平台先查 yt-dlp 是否已支持（references/yt-dlp.md 判断流程）

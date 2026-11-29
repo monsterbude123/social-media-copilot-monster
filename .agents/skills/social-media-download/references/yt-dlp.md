@@ -90,5 +90,8 @@ yt-dlp -U
   再在 `scripts/download-social.mjs` 路由里加平台分支
 - **抖音路线**（`scripts/download-douyin.mjs`）不用 yt-dlp：抖音需要页面上下文
   签名与风控对抗，yt-dlp 无官方 extractor——走的是独立 profile 浏览器方案
+- **百度路线**（`scripts/download-baidu.mjs`）本身不下载：vsearch 聚合页是搬运壳
+  （静态 HTML 无数据、MSE 播放、yt-dlp 的 BaiduVideo extractor 只认老的
+  `v.baidu.com/<type>/<id>.htm`），提取埋点里的原链 loc 后复用对应平台脚本
 - B 站 API 文档仓库 `SocialSisterYi/bilibili-API-collect` 已弃维护（默认分支改名
   `deprecated`）——不要再引用；唯一活着的「核心代码」就是 yt-dlp extractor 本身

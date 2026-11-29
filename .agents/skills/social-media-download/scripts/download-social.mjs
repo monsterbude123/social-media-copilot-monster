@@ -20,6 +20,7 @@ const USAGE =
   "已支持平台：\n" +
   "  抖音   v.douyin.com 短链 / douyin.com 链接 / 纯作品ID / 含emoji分享文本\n" +
   "  B站    b23.tv 短链 / bilibili.com 链接 / BV号 / av号\n" +
+  "  百度   m.baidu.com/vsearch/xsppage 小视频聚合页（提取原链复用 B 站流水线，仅「B站精选」来源）\n" +
   "\n" +
   "命令（B站/引擎侧）：\n" +
   "  info <链接>        只读元数据不下载（仅B站）\n" +
@@ -50,10 +51,12 @@ const s = String(input ?? "");
 
 const isDouyin = /v\.douyin\.com|douyin\.com|iesdouyin\.com/i.test(s) || /^\d{10,}$/.test(s.trim());
 const isBili = /b23\.tv|bilibili\.com/i.test(s) || /BV[0-9A-Za-z]{10}/.test(s) || /\bav\d{3,}\b/i.test(s);
+const isBaidu = /baidu\.com/i.test(s);
 
 let script = null;
 if (isDouyin) script = join(__dirname, "download-douyin.mjs");
 else if (isBili) script = join(__dirname, "download-bilibili.mjs");
+else if (isBaidu) script = join(__dirname, "download-baidu.mjs");
 else if (sub) script = join(__dirname, "download-bilibili.mjs"); // engine-* 由 yt-dlp 引擎侧提供
 
 if (sub === "info" && isDouyin) {
@@ -68,7 +71,7 @@ if (!script) {
   process.stdout.write(JSON.stringify({
     ok: false,
     error: "无法识别平台。已支持：抖音（v.douyin.com / douyin.com / 纯作品ID）、" +
-      "B站（b23.tv / bilibili.com / BV号 / av号）。" +
+      "B站（b23.tv / bilibili.com / BV号 / av号）、百度小视频聚合页（m.baidu.com/vsearch/xsppage）。" +
       "其他平台先探测 yt-dlp 是否支持：yt-dlp --print \"%(title)s\" \"<链接>\"" +
       "（见 references/yt-dlp.md 扩展判断流程）。",
   }) + "\n");

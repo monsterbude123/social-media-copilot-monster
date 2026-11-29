@@ -50,7 +50,7 @@ const reply = (payload, code = 0) => {
 
 // ---------- CLI 解析 ----------
 const COMMANDS = new Set(["info", "engine-check", "engine-update", "help"]);
-const OPT_WITH_VALUE = new Set(["--dir"]);
+const OPT_WITH_VALUE = new Set(["--dir", "--original-url"]);
 const argv = process.argv.slice(2);
 const positionals = [];
 const flags = new Set();
@@ -66,6 +66,8 @@ const cmd = positionals.length && COMMANDS.has(positionals[0]) ? positionals[0] 
 const input = cmd ? positionals[1] : positionals[0];
 
 const DOWNLOAD_DIR = optVals["--dir"] || process.env.BILI_DOWNLOAD_DIR || "";
+// 原链覆盖：百度聚合页等上游路由调用时传入，sidecar originalUrl 记录用户最初分享的链接
+const ORIGINAL_URL = optVals["--original-url"] || "";
 const COOKIES = process.env.YT_DLP_COOKIES || "";
 const ALL_PARTS = has("--all");
 const FORCE = has("--force");
@@ -375,7 +377,7 @@ async function main() {
       author: entry.uploader || entry.uploader_id || "未知作者",
       title: entry.title || "",
       tags: Array.isArray(entry.tags) ? entry.tags : [],
-      originalUrl: sourceUrl,
+      originalUrl: ORIGINAL_URL || sourceUrl,
       canonicalUrl: entry.id ? `https://www.bilibili.com/video/${entry.id}` : sourceUrl,
       uploaderId: entry.uploader_id ?? null,
       mediaType: "video",
