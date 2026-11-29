@@ -10,32 +10,48 @@ license: MIT
 B 站**——本技能是 B 站采集的唯一通道（与抖音的「插件 + Agent 两套」不同）。
 
 引擎 = **yt-dlp 的 bilibili extractor**：WBI 签名、DASH 音视频合流、风控参数全由上游维护，
-本技能零请求逻辑；B 站改版时第一动作是 `yt-dlp -U` 升级引擎，而不是改我们这层。
+本技能零请求逻辑；B 站改版时 `engine-update` 升级引擎即可，不改我们这层。
+命名与抖音采集一致：**按作者分文件夹**，`作者名\作者名-BV号.mp4`（实测匿名可到 1080p h264），
+每个作品旁生成同名 `.json` sidecar（作者/标题/标签/原链/UP主ID/时长/下载时间/大小/SHA-256）
++ 同名 `.png` 封面。
 
-命名与抖音采集一致：**按作者分文件夹**，文件为 `作者名\作者名-BV号.mp4`（实测匿名可到
-1080p h264）。每个作品旁生成同名 `.json` 元数据 sidecar（作者/标题/标签/原链/UP主ID/
-时长/下载时间/大小/SHA-256）+ 同名 `.png` 封面。
+## 第一屏：直接调用 CLI，不要读代码
 
-## 第一屏：怎么做
+**Agent 第一反应 = 直接执行命令**。参数不确定先跑 `--help`；读完帮助仍不明白才读
+`scripts/download-bilibili.mjs` 源码（最后手段）。下表 `<CLI>` =
+`node .agents/skills/bilibili-download/scripts/download-bilibili.mjs`
+（技能装到别处时换成宿主告知的安装位置，其余不变）。
 
-- **下载一个作品** = `node .agents/skills/bilibili-download/scripts/download-bilibili.mjs "<链接或分享文本>"`
-- **改下载目录** = 编辑 `.agents/.env` 的 `BILI_DOWNLOAD_DIR`（改完即生效）
-- **失败岔路**：
-  - 找不到 yt-dlp → 安装并加入 PATH，或在 `.agents/.env` 配 `YT_DLP_PATH=<完整路径>`
-  - 下载报错 → 对照 `references/troubleshooting.md` 错误表（-412 风控、ffmpeg 缺失、地区限制等）
-  - B 站改版导致批量失败 → 先 `yt-dlp -U` 升级引擎再重试
-- **多 P 视频** 默认只下 P1；`--all` 下全部分 P；分享链接带 `?p=N` 只下第 N P
+| 场景 | 命令 |
+|---|---|
+| **用户发来 B 站链接/分享文本 → 下载** | `<CLI> "<链接>"` |
+| 只查信息不下载（标题/UP主/分P/画质） | `<CLI> info "<链接>"` |
+| 参数/命令不确定 | `<CLI> --help` |
+| 环境/配置自检（引擎版本、ffmpeg、目录） | `<CLI> engine-check` |
+| B 站改版导致批量失败 | `<CLI> engine-update`（升引擎永远是第一动作） |
+| 改下载目录 | 编辑 `.agents/.env` 的 `BILI_DOWNLOAD_DIR`（改完即生效） |
+| 临时换目录 / 多P全下 / 覆盖重下 | 加 `--dir <目录>` / `--all` / `--force` |
 
-## 步骤
+真实示例（本仓库安装位置）：
+
+```bash
+node .agents/skills/bilibili-download/scripts/download-bilibili.mjs "https://b23.tv/BV1N4sG66Eph"
+node .agents/skills/bilibili-download/scripts/download-bilibili.mjs info "BV1N4sG66Eph"
+node .agents/skills/bilibili-download/scripts/download-bilibili.mjs "BV1N4sG66Eph" --dir "D:\其他目录" --all
+```
+
+stdout 一行 JSON：`{"ok": true, "data": {...}}` / `{"ok": false, "error": "..."}`；日志走 stderr。
+已存在文件默认跳过（跳过时同样补写缺失的 sidecar/封面）。
+
+## 步骤（下载模式内部行为——排错时理解用，调用时无需关心）
 
 1. **解析输入** —— BV/av 号直接构造链接；b23.tv 短链跟随重定向；
-   完成判据：拿到 BV 或 av 号或合法 bilibili URL
+   完成判据：拿到 BV/av 号或合法 bilibili URL
 2. **读元数据** —— `yt-dlp -J`（模拟不下载，签名/风控由 extractor 处理）；
    完成判据：拿到 title 与 uploader
-3. **下载** —— h264+aac 优先、容器 mp4、DASH 合流（需 ffmpeg）；已存在自动跳过（`--force` 覆盖）；
-   完成判据：after_move filepath 存在且字节数 > 0
+3. **下载** —— h264+aac 优先、容器 mp4、DASH 合流（需 ffmpeg）；已存在自动跳过；
+   完成判据：`%(filepath)j` 输出路径存在且字节数 > 0
 4. **元数据 + 封面** —— 写 sidecar（已存在不覆盖）、封面 .png（失败不致命）
-5. **汇报** —— 把 JSON 里的文件路径、大小、作者、标题转述给用户
 
 ## 判断依据（挂在步骤上）
 
@@ -67,22 +83,11 @@ B 站**——本技能是 B 站采集的唯一通道（与抖音的「插件 + A
 `.env`。本项目已配好项目根 `.agents/.env`；其他项目/机器部署时把 `.env.example` 的内容
 复制到对应位置改值即可。
 
-## §4 脚本
-
-**直接执行下面的命令，不要先读脚本源码**；命令报错或输出不符合预期时才读源码，
-参数不确定先跑 `--help`，不要靠读源码猜参数。
-
-```bash
-node .agents/skills/bilibili-download/scripts/download-bilibili.mjs "https://b23.tv/BV1N4sG66Eph"
-node .agents/skills/bilibili-download/scripts/download-bilibili.mjs "BV1N4sG66Eph" --dir "D:\其他目录" --all
-```
-
-stdout 一行 JSON：`{"ok": true, "data": {...}}` 或 `{"ok": false, "error": "..."}`；
-日志走 stderr。已存在的文件默认跳过（跳过路径同样会补写缺失的 sidecar/封面）。
-
 ## §5 参考文件
 
 - `references/troubleshooting.md` —— 下载失败、错误码对照、画质/cookies 升级、
   引擎升级策略、多 P 说明
+- `references/yt-dlp.md` —— **引擎手册**：扩展其他平台前先读。含 yt-dlp 支持范围、
+  「新平台能否复用」的探测流程、常用命令速查、命名模板字段、本机实测坑
 
 > 反馈：本技能随 social-media-copilot 项目维护。发现新问题请补进 references。

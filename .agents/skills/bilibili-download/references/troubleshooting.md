@@ -14,6 +14,7 @@
 | 输出里中文消失 | yt-dlp exe 裸文本输出剥非 ASCII（见下节） | 已用 `%(...)j` JSON 转义取值；磁盘文件名不受影响 |
 | 静默挂死几分钟无输出 | 默认 `--retries 10` + `--quiet` 静音重试告警，CDN 一次抖动被放大 | 已配 `--retries 3 --socket-timeout 20` 快速失败；仍失败多为 CDN 限流，稍等再试 |
 | 路径/标题等输出里中文消失 | yt-dlp exe 裸文本输出剥掉非 ASCII | 已用 `%(...)j` JSON 转义取值；以后新增含中文的 print 也必须走 `%(...)j` |
+| 重复运行时文件 hash 变化 | `--embed-metadata` 对已存在文件也会反复 remux | 已加预检：全部产物存在即整体跳过 yt-dlp；`--force` 才真正重下 |
 
 ## 画质与登录（升级路径）
 
@@ -29,7 +30,7 @@
 B 站前端/API 改版导致批量失败时，第一动作永远是升级引擎，而不是改我们这层：
 
 ```bash
-yt-dlp -U          # 独立 exe 自更新；pip 安装则 pip install -U yt-dlp
+yt-dlp -U          # 或用技能子命令：node <脚本> engine-update
 ```
 
 我们这层只做链接解析、目录约定、元数据 sidecar，**不实现任何 B 站请求逻辑**——

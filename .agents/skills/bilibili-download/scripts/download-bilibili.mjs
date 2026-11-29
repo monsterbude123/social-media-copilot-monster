@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * B 站单链接下载（Agent 驱动，复用 yt-dlp 引擎，不经插件、不碰用户浏览器）。
+ * B 站链接下载/信息查询 CLI（Agent 驱动，复用 yt-dlp 引擎，不经插件、不碰用户浏览器）。
  *
  * 引擎：yt-dlp 的 bilibili extractor——WBI 签名、DASH 音视频合流、风控参数
- * 全部由上游维护，本脚本不实现任何 B 站请求逻辑（B 站改版时 `yt-dlp -U` 即可）。
+ * 全部由上游维护，本脚本不实现任何 B 站请求逻辑（B 站改版时 engine-update 即可）。
  * 本脚本只负责：链接解析、目录约定（作者文件夹）、Civitai 式元数据 sidecar、封面落盘。
+ * 引擎手册（支持范围/扩展判断/命令速查/本机坑）：references/yt-dlp.md
  *
  * 配置优先级：系统环境变量 > <项目根>/.agents/.env > <技能目录>/.env
  * stdout 只输出一行 JSON；日志走 stderr；成功退出 0、失败退出 1。
@@ -47,33 +48,54 @@ const reply = (payload, code = 0) => {
   process.exit(code);
 };
 
-// ---------- CLI ----------
-const args = process.argv.slice(2);
-const has = (n) => args.includes(n);
-const opt = (n, d = undefined) => {
-  const i = args.indexOf(n);
-  return i >= 0 && args[i + 1] ? args[i + 1] : d;
-};
-const USAGE =
-  "用法：download-bilibili.mjs \"<B站链接或分享文本>\" [--dir <目录>] [--all] [--force]\n" +
-  "  下载目录默认读 .agents/.env 的 BILI_DOWNLOAD_DIR；--dir 可临时覆盖。\n" +
-  "  多 P 视频默认只下 P1；--all 下全部分 P；链接带 ?p=N 只下第 N P；--force 覆盖已存在文件。";
-if (has("--help")) {
-  console.error(USAGE);
-  process.exit(0);
+// ---------- CLI 解析 ----------
+const COMMANDS = new Set(["info", "engine-check", "engine-update", "help"]);
+const OPT_WITH_VALUE = new Set(["--dir"]);
+const argv = process.argv.slice(2);
+const positionals = [];
+const flags = new Set();
+const optVals = {};
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (OPT_WITH_VALUE.has(a)) { optVals[a] = argv[++i]; continue; }
+  if (a.startsWith("--")) { flags.add(a); continue; }
+  positionals.push(a);
 }
-if (args.length === 0) {
-  console.error(USAGE);
-  process.exit(1);
-}
+const has = (n) => flags.has(n);
+const cmd = positionals.length && COMMANDS.has(positionals[0]) ? positionals[0] : null;
+const input = cmd ? positionals[1] : positionals[0];
 
-const DOWNLOAD_DIR = opt("--dir") || process.env.BILI_DOWNLOAD_DIR || "";
-const YT_DLP_PATH_ENV = process.env.YT_DLP_PATH || "";
+const DOWNLOAD_DIR = optVals["--dir"] || process.env.BILI_DOWNLOAD_DIR || "";
 const COOKIES = process.env.YT_DLP_COOKIES || "";
 const ALL_PARTS = has("--all");
 const FORCE = has("--force");
 
+const USAGE =
+  "用法：download-bilibili.mjs <链接或分享文本|[命令]> [参数]\n" +
+  "默认动作：给链接直接下载（作者文件夹命名 + 元数据 sidecar + 封面）。\n" +
+  "\n" +
+  "命令：\n" +
+  "  info <链接>        只读元数据不下载：标题/UP主/分P/时长/标签/最高画质（stdout JSON）\n" +
+  "  engine-check       环境自检：yt-dlp 版本、ffmpeg、下载目录配置（stdout JSON）\n" +
+  "  engine-update      升级 yt-dlp 引擎（B站改版批量失败时的第一动作）\n" +
+  "  help               本帮助（--help 同）\n" +
+  "\n" +
+  "下载参数：\n" +
+  "  --dir <目录>       临时覆盖下载目录（默认读 .agents/.env 的 BILI_DOWNLOAD_DIR）\n" +
+  "  --all              多P视频全部分P下载（默认只下P1；文件名 -P<序号>）\n" +
+  "  --force            覆盖已存在文件（默认跳过）\n" +
+  "\n" +
+  "示例：\n" +
+  '  node download-bilibili.mjs "https://b23.tv/BV1N4sG66Eph"\n' +
+  '  node download-bilibili.mjs "BV1N4sG66Eph" --dir "D:\\其他目录" --all\n' +
+  '  node download-bilibili.mjs info "https://www.bilibili.com/video/BV1N4sG66Eph"\n' +
+  "\n" +
+  "stdout：一行 JSON {\"ok\":true,\"data\":...} 或 {\"ok\":false,\"error\":\"...\"}；日志走 stderr。\n" +
+  "配置键：BILI_DOWNLOAD_DIR（必填）、YT_DLP_PATH、YT_DLP_COOKIES（手动导出；禁止自动读浏览器登录态）。";
+
 // ---------- 工具 ----------
+const YTDLP_SPAWN_ENV = { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" };
+
 function sha256File(filePath) {
   // node:crypto 增量哈希，内存安全（大文件适用）
   return new Promise((resolveP, rejectP) => {
@@ -86,14 +108,21 @@ function sha256File(filePath) {
 }
 
 function findYtDlp() {
-  if (YT_DLP_PATH_ENV && fs.existsSync(YT_DLP_PATH_ENV)) return YT_DLP_PATH_ENV;
-  const cmd = process.platform === "win32" ? "where" : "which";
-  const r = spawnSync(cmd, ["yt-dlp"], { encoding: "utf8" });
+  const envPath = process.env.YT_DLP_PATH || "";
+  if (envPath && fs.existsSync(envPath)) return envPath;
+  const cmdName = process.platform === "win32" ? "where" : "which";
+  const r = spawnSync(cmdName, ["yt-dlp"], { encoding: "utf8" });
   const first = (r.stdout || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0];
   if (first) return first;
   throw new Error(
     "找不到 yt-dlp。安装独立 exe 并加入 PATH，或在 .agents/.env 配置：\n  YT_DLP_PATH=D:\\完整路径\\yt-dlp.exe"
   );
+}
+
+function findFfmpeg() {
+  const cmdName = process.platform === "win32" ? "where" : "which";
+  const r = spawnSync(cmdName, ["ffmpeg"], { encoding: "utf8" });
+  return (r.stdout || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0] || null;
 }
 
 function tail(s, n = 15) {
@@ -105,8 +134,8 @@ function ytDlpFail(msg, stderr) {
 
 // 解析输入：BV 号 / av 号直接构造；b23.tv 短链需要重定向；
 // 支持带【】-哔哩哔哩】这类分享文本。
-function extractBiliRef(input) {
-  const raw = String(input).trim();
+function extractBiliRef(str) {
+  const raw = String(str).trim();
   const urlM = raw.match(/https?:\/\/[^\s"'<>]+/);
   const url = urlM ? urlM[0] : null;
   const bv = raw.match(/BV[0-9A-Za-z]{10}/);
@@ -119,8 +148,8 @@ function extractBiliRef(input) {
   throw new Error("输入里没有 B 站链接、BV 号或 av 号");
 }
 
-async function resolveInput(input) {
-  const ref = extractBiliRef(input);
+async function resolveInput(str) {
+  const ref = extractBiliRef(str);
   if (!ref.short) return { url: ref.target, sourceUrl: ref.sourceUrl };
   log("短链解析：", ref.target);
   const res = await fetch(ref.target, {
@@ -142,29 +171,12 @@ async function resolveInput(input) {
   throw new Error(`短链解析不出 BV/av 号：${ref.target} → ${finalUrl || "(无重定向)"}`);
 }
 
-// ---------- 主流程 ----------
-async function main() {
-  if (!DOWNLOAD_DIR) {
-    throw new Error(
-      "未配置下载目录。请在项目根目录 .agents/.env 里加一行：\n" +
-        "  BILI_DOWNLOAD_DIR=D:\\你的目录\n（参照技能目录下 .env.example）"
-    );
-  }
-  const ytDlp = findYtDlp();
-  const { url, sourceUrl } = await resolveInput(args[0]);
-  log("目标：", url);
-
-  // 分 P 选择：?p=N 只下第 N P；默认 P1；--all 全部
-  const pM = String(args[0]).match(/[?&]p=(\d+)/);
-  const pickItems = ALL_PARTS ? null : pM ? pM[1] : "1";
-  const itemArgs = pickItems ? ["--playlist-items", String(pickItems)] : [];
-  const ytdlpEnv = { ...process.env, PYTHONIOENCODING: "utf-8" }; // stdout 固定 UTF-8，防控制台代码页乱码
-
-  // Phase 1：元数据（-J 模拟不下载）。WBI 签名/风控由 yt-dlp extractor 处理。
-  // -J 输出是 ensure_ascii 的 JSON（纯 ASCII），天然免疫输出层剥非 ASCII 的问题。
+// Phase 1：元数据（-J 模拟不下载）。-J 输出是 ensure_ascii 的 JSON（纯 ASCII），
+// 天然免疫 yt-dlp exe 输出层剥非 ASCII 的问题（详见 references/yt-dlp.md）。
+function fetchEntries(ytDlp, url, itemArgs) {
   log("读取作品元数据…");
   const meta = spawnSync(ytDlp, ["-J", "--socket-timeout", "20", ...itemArgs, url], {
-    encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: ytdlpEnv,
+    encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: YTDLP_SPAWN_ENV, timeout: 120000,
   });
   if (meta.status !== 0) throw new Error(ytDlpFail("拿不到作品元数据", meta.stderr));
   let j;
@@ -176,55 +188,155 @@ async function main() {
   const entries = j._type === "playlist" && Array.isArray(j.entries)
     ? j.entries.filter(Boolean) : [j];
   if (!entries.length) throw new Error("没有可下载的分 P");
-  log(`标题：${entries[0].title}　UP主：${entries[0].uploader || "?"}　分 P：${entries.length}`);
+  return entries;
+}
 
-  // Phase 2：下载。h264+aac 优先（mp4 兼容），DASH 合流需要 ffmpeg；已存在自动跳过。
+// ---------- 子命令 ----------
+function engineCheck() {
+  const data = {
+    ytdlp: null,
+    ffmpeg: null,
+    downloadDir: process.env.BILI_DOWNLOAD_DIR || null,
+    cookies: COOKIES || null,
+  };
+  try {
+    const ytdlp = findYtDlp();
+    const v = spawnSync(ytdlp, ["--version"], { encoding: "utf8", timeout: 30000 });
+    data.ytdlp = { path: ytdlp, version: (v.stdout || "").trim() || null };
+  } catch (e) {
+    data.ytdlp = { error: e.message };
+  }
+  const ff = findFfmpeg();
+  data.ffmpeg = ff ? { path: ff } : { error: "未找到（DASH 音视频合流必需）" };
+  if (data.downloadDir) data.downloadDirExists = fs.existsSync(data.downloadDir);
+  return data;
+}
+
+function engineUpdate() {
+  const ytdlp = findYtDlp();
+  log("升级 yt-dlp 引擎（yt-dlp -U）…");
+  const r = spawnSync(ytdlp, ["-U"], {
+    encoding: "utf8", timeout: 180000, env: YTDLP_SPAWN_ENV,
+  });
+  const msg = tail(((r.stderr || "") + "\n" + (r.stdout || "")).trim(), 8);
+  if (r.status !== 0) throw new Error(`yt-dlp -U 失败：\n${msg}`);
+  return { message: msg };
+}
+
+function infoReport(sourceUrl, entries) {
+  const e0 = entries[0];
+  const heights = (e0.formats || []).map((f) => f.height).filter(Boolean);
+  const parts = entries.map((e) => ({
+    p: e.playlist_index ?? 1, id: e.id, title: e.title || "", duration: e.duration ?? null,
+  }));
+  const truncated = parts.length > 20;
+  return {
+    contentId: e0.id || null,
+    author: e0.uploader || "未知作者",
+    uploaderId: e0.uploader_id ?? null,
+    title: e0.title || "",
+    tags: Array.isArray(e0.tags) ? e0.tags : [],
+    duration: e0.duration ?? null,
+    maxQuality: heights.length ? `${Math.max(...heights)}p` : null,
+    partsCount: entries.length,
+    parts: truncated ? parts.slice(0, 20) : parts,
+    ...(truncated ? { partsTruncatedTo: 20 } : {}),
+    canonicalUrl: e0.id ? `https://www.bilibili.com/video/${e0.id}` : sourceUrl,
+    originalUrl: sourceUrl,
+    thumbnail: e0.thumbnail ?? null,
+  };
+}
+
+// ---------- 主流程 ----------
+async function main() {
+  if (cmd === "engine-check") return engineCheck();
+  if (cmd === "engine-update") return engineUpdate();
+
+  if (!input) {
+    console.error(USAGE);
+    process.exit(1);
+  }
+  const ytDlp = findYtDlp();
+  const { url, sourceUrl } = await resolveInput(input);
+  log("目标：", url);
+
+  // 分 P 选择：?p=N 只下第 N P；默认 P1；--all 全部
+  const pM = String(input).match(/[?&]p=(\d+)/);
+  const pickItems = ALL_PARTS ? null : pM ? pM[1] : "1";
+  const itemArgs = pickItems ? ["--playlist-items", String(pickItems)] : [];
+
+  const entries = fetchEntries(ytDlp, url, itemArgs);
+  log(`标题：${entries[0].title}　UP主：${entries[0].uploader || "?"}　分 P：${entries.length}`);
+  if (cmd === "info") return infoReport(sourceUrl, entries);
+
+  // ---- 下载模式 ----
+  if (!DOWNLOAD_DIR) {
+    throw new Error(
+      "未配置下载目录。请在项目根目录 .agents/.env 里加一行：\n" +
+        "  BILI_DOWNLOAD_DIR=D:\\你的目录\n（参照技能目录下 .env.example）"
+    );
+  }
+
   const tpl = ALL_PARTS
     ? "%(uploader|未知作者)s/%(uploader|未知作者)s-%(id)s-P%(playlist_index)s.%(ext)s"
     : "%(uploader|未知作者)s/%(uploader|未知作者)s-%(id)s.%(ext)s";
-  const dlArgs = [
-    "--quiet", "--no-warnings", "--no-progress",
-    // fail-fast：默认 retries=10 且 --quiet 会静音重试告警，一次 CDN 抖动被放大成几分钟静默挂死
-    "--retries", "3", "--fragment-retries", "3", "--socket-timeout", "20",
-    "-S", "res,vcodec:h264,acodec:aac", "--merge-output-format", "mp4",
-    "--embed-metadata",
-    "-P", DOWNLOAD_DIR, "-o", tpl,
-    ...itemArgs,
-    ...(FORCE ? ["--force-overwrites"] : []),
-    ...(COOKIES ? ["--cookies", COOKIES] : []),
-    // %(filepath)j = json.dumps(ensure_ascii=True)：纯 ASCII 输出，JSON.parse 后路径精确还原。
-    // 绝不能用裸文本 print 取含中文的值——本机实测 exe 会把非 ASCII 全部剥掉。
-    "--print", "after_move:%(filepath)j",
-    url,
-  ];
-  const dl = spawnSync(ytDlp, dlArgs, {
-    encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: ytdlpEnv,
+
+  // 产物路径推导（uploader 来自 ASCII 转义的 -J，无编码风险；与 yt-dlp 命名模板一致）
+  const expectedPaths = entries.map((e) => {
+    const up = e.uploader || e.uploader_id || "未知作者";
+    const pIdx = ALL_PARTS ? `-P${e.playlist_index ?? 1}` : "";
+    return join(DOWNLOAD_DIR, up, `${up}-${e.id}${pIdx}.mp4`);
   });
-  // stdout 里取 after_move:%(filepath)j 打印的最终路径（JSON 转义字符串行，纯 ASCII）。
-  // 本机实测：yt-dlp exe 的裸文本输出会把非 ASCII 全部剥掉（环境变量救不了），
-  // 含 CJK 的值一律走 %(...)j JSON 转义或 -J 取，绝不能解析裸文本。
-  const paths = [];
-  for (const line of (dl.stdout || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean)) {
-    if (/^".*"$/s.test(line)) {
-      try {
-        const v = JSON.parse(line);
-        if (typeof v === "string" && v) paths.push(v);
-      } catch { /* 非 JSON 行忽略 */ }
-    }
+
+  // 预检：全部产物已存在时直接跳过 yt-dlp——--embed-metadata 会对已存在文件反复 remux，
+  // 造成 hash 无谓漂移、sidecar 失真。预检推导错误时自然回落到正常下载流程，无副作用。
+  let paths = null;
+  if (!FORCE && expectedPaths.every((fp) => fs.existsSync(fp))) {
+    paths = expectedPaths;
+    log("全部产物已存在，跳过下载");
   }
-  if (!paths.length && dl.status !== 0) throw new Error(ytDlpFail("下载失败", dl.stderr));
-  if (!paths.length) {
-    // 兜底：按 -J 元数据推导预期路径（uploader 来自 ASCII 转义的 -J，无编码风险）
-    log("警告：--print 未返回路径，按元数据推导产物路径");
-    for (const e of entries) {
-      const up = e.uploader || e.uploader_id || "未知作者";
-      const pIdx = ALL_PARTS ? `-P${e.playlist_index ?? 1}` : "";
-      const fp = join(DOWNLOAD_DIR, up, `${up}-${e.id}${pIdx}.mp4`);
-      if (fs.existsSync(fp)) paths.push(fp);
+
+  // Phase 2：下载。h264+aac 优先（mp4 兼容），DASH 合流需要 ffmpeg。
+  if (!paths) {
+    const dlArgs = [
+      "--quiet", "--no-warnings", "--no-progress",
+      // fail-fast：默认 retries=10 且 --quiet 会静音重试告警，一次 CDN 抖动被放大成几分钟静默挂死
+      "--retries", "3", "--fragment-retries", "3", "--socket-timeout", "20",
+      "-S", "res,vcodec:h264,acodec:aac", "--merge-output-format", "mp4",
+      "--embed-metadata",
+      "-P", DOWNLOAD_DIR, "-o", tpl,
+      ...itemArgs,
+      ...(FORCE ? ["--force-overwrites"] : []),
+      ...(COOKIES ? ["--cookies", COOKIES] : []),
+      // %(filepath)j = json.dumps(ensure_ascii=True)：纯 ASCII 输出，JSON.parse 后路径精确还原。
+      // 绝不能用裸文本 print 取含中文的值——本机实测 exe 会把非 ASCII 全部剥掉。
+      "--print", "after_move:%(filepath)j",
+      url,
+    ];
+    const dl = spawnSync(ytDlp, dlArgs, {
+      encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: YTDLP_SPAWN_ENV,
+    });
+    // stdout 里取 after_move:%(filepath)j 打印的最终路径（JSON 转义字符串行，纯 ASCII）
+    const printed = [];
+    for (const line of (dl.stdout || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean)) {
+      if (/^".*"$/s.test(line)) {
+        try {
+          const v = JSON.parse(line);
+          if (typeof v === "string" && v) printed.push(v);
+        } catch { /* 非 JSON 行忽略 */ }
+      }
     }
-    if (!paths.length) throw new Error(ytDlpFail("下载失败且找不到产物", dl.stderr));
+    if (!printed.length && dl.status !== 0) throw new Error(ytDlpFail("下载失败", dl.stderr));
+    if (printed.length) {
+      paths = printed;
+    } else {
+      // 兜底：--print 未返回路径时按预检推导挑存在的
+      log("警告：--print 未返回路径，按元数据推导产物路径");
+      paths = expectedPaths.filter((fp) => fs.existsSync(fp));
+      if (!paths.length) throw new Error(ytDlpFail("下载失败且找不到产物", dl.stderr));
+    }
+    if (dl.status !== 0) log("警告：部分分 P 可能失败，stderr 尾部：\n" + tail(dl.stderr, 8));
   }
-  if (dl.status !== 0) log("警告：部分分 P 可能失败，stderr 尾部：\n" + tail(dl.stderr, 8));
   if (paths.length !== entries.length) {
     log(`警告：产物数(${paths.length})与分 P 数(${entries.length})不一致，按实际产物处理`);
   }
@@ -307,6 +419,16 @@ async function main() {
     dir: DOWNLOAD_DIR,
     files: files.map((f) => ({ file: f.rel, bytes: f.bytes, sha256: f.sha256 })),
   };
+}
+
+// ---------- 入口 ----------
+if (has("--help") || cmd === "help") {
+  console.error(USAGE);
+  process.exit(0);
+}
+if (argv.length === 0) {
+  console.error(USAGE);
+  process.exit(1);
 }
 
 let payload, code = 0;
