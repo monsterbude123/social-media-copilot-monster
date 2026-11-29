@@ -42,7 +42,7 @@ for (let dir = process.cwd(); ; ) {
 }
 loadEnvFile(join(SKILL_ROOT, ".env"));
 
-const log = (...a) => console.error("[bilibili-download]", ...a);
+const log = (...a) => console.error("[bilibili]", ...a);
 const reply = (payload, code = 0) => {
   process.stdout.write(JSON.stringify(payload) + "\n");
   process.exit(code);

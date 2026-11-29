@@ -30,7 +30,7 @@ const PROFILE = opt("--profile", "");
 const URL = opt("--url", "");
 const NO_RELAUNCH = has("--no-relaunch");
 
-const log = (...a) => console.error("[chrome-extension-deploy]", ...a);
+const log = (...a) => console.error("[extension-tools]", ...a);
 const reply = (payload, code = 0) => {
   process.stdout.write(JSON.stringify(payload) + "\n");
   process.exit(code);

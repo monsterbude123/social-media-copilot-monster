@@ -4,7 +4,7 @@
 >
 > 这是基于上游开源项目 [iszhouhua/social-media-copilot](https://github.com/iszhouhua/social-media-copilot) 的衍生版本，沿用其 GPL-3.0 许可证，原始版权归属原作者 Andy Zhou。
 >
-> 本仓库在此基础上做的事：修复抖音网页端改版导致的插件失效、补齐容器化开发环境、提供一键安装脚本与挂载点回归验证脚本。
+> 本仓库在此基础上做的事：修复抖音网页端改版导致的插件失效、补齐容器化开发环境、提供一键安装脚本与挂载点回归验证脚本、沉淀 Agent 直采技能 `social-media-download`（发链接即可让 Agent 直接下载，免装插件）。
 >
 > 本仓库作者：monsterbude123
 
@@ -139,6 +139,17 @@ Civitai 式 sidecar——文件夹整体搬移后溯源信息不丢。
 
 技术上用的是 File System Access API：`chrome.downloads.download` 只接受相对于
 Chrome 下载目录的路径，绝对路径会直接报 `Invalid filename`，无法指定到目录之外。
+
+## Agent 采集路线（Skill）
+
+本仓库同时承载 Agent 直采技能 `social-media-download`（`.agents/skills/`）：
+把抖音/B站链接直接发给 Agent，它起独立浏览器（抖音）或调用 yt-dlp（B站）完成下载，
+不经插件、不碰日常浏览器会话。与插件是平行的两套使用方式——手机上发链接走 Agent，
+电脑上自己刷走插件；产物同路径同命名（作者文件夹 + 元数据 sidecar），互相去重。
+
+```bash
+node .agents/skills/social-media-download/scripts/download-social.mjs "<链接>"
+```
 
 ## 抖音挂载点回归验证
 

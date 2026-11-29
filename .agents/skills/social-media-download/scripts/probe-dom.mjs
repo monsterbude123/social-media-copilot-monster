@@ -8,7 +8,7 @@
  * stdout 只输出一行 JSON；日志走 stderr；成功退出 0、失败退出 1。
  *
  * 前置：Chrome 需带调试端口启动且已装入扩展。
- *   node "C:\Users\septe\.agents\skills\chrome-extension-deploy\scripts\run.mjs" \
+ *   node .agents/skills/social-media-download/scripts/extension-tools.mjs \
  *        load --ext "<项目>/output/chrome-mv3" --port 9444 --url "<抖音视频页>"
  */
 
@@ -86,7 +86,7 @@ async function main() {
     reply(
       {
         ok: false,
-        error: `连不上 ${PORT} 端口的 Chrome：${e.message}。先用 chrome-extension-deploy 的 load 子命令起一个带调试端口的实例。`,
+        error: `连不上 ${PORT} 端口的 Chrome：${e.message}。先用本技能 extension-tools.mjs 的 load 子命令起一个带调试端口的实例。`,
       },
       1
     );
@@ -236,7 +236,7 @@ async function main() {
         ),
         verdict:
           (data.buttons || []).length === 0
-            ? "扩展 UI 未注入：先确认扩展已装上（chrome-extension-deploy load），再查 selectorHits 里哪个该用哪个已归零"
+            ? "扩展 UI 未注入：先确认扩展已装上（extension-tools.mjs load），再查 selectorHits 里哪个该用哪个已归零"
             : broken.length
               ? "扩展已注入，但有选择器已失效：" + broken.join(", ")
               : "扩展注入正常，选择器无失效",

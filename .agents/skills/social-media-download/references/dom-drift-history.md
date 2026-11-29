@@ -132,7 +132,7 @@ const isNote = aweme ? aweme.media_type === 2 : props.type === "note";
 
 ```bash
 # 1) 起一个带调试端口的 Chrome 并装入扩展
-node "C:\Users\septe\.agents\skills\chrome-extension-deploy\scripts\run.mjs" \
+node .agents/skills/social-media-download/scripts/extension-tools.mjs \
      load --ext "D:/workspace/apps/social-media-copilot/output/chrome-mv3" \
      --port 9444 --url "https://www.douyin.com/video/<作品ID>"
 

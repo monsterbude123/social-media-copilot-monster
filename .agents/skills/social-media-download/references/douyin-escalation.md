@@ -33,7 +33,7 @@
 验证码需要真人交互。做法：
 
 ```bash
-node .agents/skills/douyin-download/scripts/download-douyin.mjs "<链接>" --show-browser --keep-browser
+node .agents/skills/social-media-download/scripts/download-douyin.mjs "<链接>" --show-browser --keep-browser
 ```
 
 在弹出的窗口里手动过一次验证/滑动，然后 Ctrl+C 结束脚本

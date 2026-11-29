@@ -23,7 +23,7 @@ Instagram、TikTok、SoundCloud、各类新闻站……），每站点一个 ext
    `https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md`，
    或 `yt-dlp --list-extractors | grep -i <平台名>`
 3. 仍不支持（如抖音/小红书这类强风控平台）→ 才写定制脚本
-   （浏览器方案参考 douyin-download 技能）
+   （浏览器方案参考本技能 scripts/download-douyin.mjs 与 references/douyin-escalation.md）
 
 ## 常用命令速查
 
@@ -82,13 +82,13 @@ yt-dlp -U
    `--cookies-from-browser chrome` 会直接读浏览器登录库——**禁止自动执行**
    （不碰用户登录态是红线）；让用户手动导出 cookies.txt 后配 `YT_DLP_COOKIES`。
 
-## 与本项目技能的关系
+## 与本技能路线的关系
 
-- **bilibili-download** = yt-dlp + 作者文件夹命名 + Civitai sidecar + 封面
-  （`scripts/download-bilibili.mjs`）。扩展新平台支持时优先复制这个 wrapper 模式
+- **B站路线**（`scripts/download-bilibili.mjs`）= yt-dlp + 作者文件夹命名 +
+  Civitai sidecar + 封面。扩展新平台支持时优先复制这个 wrapper 模式
   （改：输入解析正则、命名模板、.env 配置键、sidecar 的 platform 字段），
-  并按 skill-creator-v2 六步走新建技能
-- **douyin-download** 不用 yt-dlp：抖音需要页面上下文签名与风控对抗，
-  yt-dlp 无官方 extractor——走的是独立 profile 浏览器方案
+  再在 `scripts/download-social.mjs` 路由里加平台分支
+- **抖音路线**（`scripts/download-douyin.mjs`）不用 yt-dlp：抖音需要页面上下文
+  签名与风控对抗，yt-dlp 无官方 extractor——走的是独立 profile 浏览器方案
 - B 站 API 文档仓库 `SocialSisterYi/bilibili-API-collect` 已弃维护（默认分支改名
   `deprecated`）——不要再引用；唯一活着的「核心代码」就是 yt-dlp extractor 本身
