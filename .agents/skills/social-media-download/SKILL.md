@@ -72,6 +72,10 @@ stdout 一行 JSON：`{"ok": true, "data": {...}}` / `{"ok": false, "error": "..
 - **B站红线** —— cookies 只能用户手动导出（`YT_DLP_COOKIES`），永远不要自动读取
   浏览器登录态；yt-dlp exe 裸文本输出剥非 ASCII，含中文取值必须 `%(...)j` / `-J`
 - **产物同路径互相去重** —— 插件与技能下载同一作品产生相同文件名，目录相同时自动跳过
+- **浏览器路线的易错逻辑共用一个模块** —— 端口探测抽到 `scripts/port-scan.mjs`
+  （抖音/百度两脚本共用，避免同一 bug 修两遍）；带自测门禁：
+  `node scripts/port-scan.mjs` 覆盖「空闲端口 / 占用顺延 / 耗尽报错」三用例，
+  改端口逻辑后必跑（它已抓到过两个真 bug：undefined 端口、Windows file URL 判断失效）
 
 ## 配置（三级 .env 链：系统环境变量 > 当前项目根 .agents/.env > 本技能目录 .env）
 

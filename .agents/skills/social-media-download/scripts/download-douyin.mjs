@@ -15,7 +15,6 @@ import { spawn, execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
-import { createServer } from "node:net";
 import path from "node:path";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,17 +89,8 @@ function findChrome() {
   throw new Error("找不到 chrome.exe，可在 .agents/.env 配置 CHROME_PATH=<完整路径>");
 }
 
-function findFreePort(start) {
-  return new Promise((resolveP) => {
-    const tryPort = (p) => {
-      const srv = createServer();
-      srv.once("error", () => resolveP(tryPort(p + 1)));
-      srv.once("listening", () => srv.close(() => resolveP(p)));
-      srv.listen(p, "127.0.0.1");
-    };
-    tryPort(start);
-  });
-}
+// 端口探测用共享模块 port-scan.mjs（含 bug 复盘与自测），不重复实现。
+const { findFreePort } = await import("./port-scan.mjs");
 
 function sanitizeName(name) {
   // 与插件 getSafeFilename 同规则：去符号、保留中日韩文，截 20 字

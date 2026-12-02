@@ -19,6 +19,7 @@
 | 播放地址 403 | 网关参数过期 | 对照插件 `utils/media.ts` 的 play URL 拼法 |
 | 文件名是「未知作者」 | 接口数据里 author.nickname 为空 | 正常回落，文件仍含唯一 ID 可区分 |
 | Chrome 端点未就绪 | 端口被占/Chrome 启动失败 | 脚本自动换端口；查 stderr 日志 |
+| 日志出现「端口 undefined」 | **端口探测 bug（已修）**：旧实现 `resolveP(tryPort(p+1))` 里 tryPort 非 async、返回 undefined——端口被占时把 undefined 当端口返回，Chrome 拿到 `--remote-debugging-port=undefined` 静默不开端口，最终只报「30 秒未就绪」 | 已修为共享模块 `scripts/port-scan.mjs`（显式循环 + 耗尽报明确错误 + 自测门禁）。若仍出现，设 `DOUYIN_DEBUG_PORT` 换起始端口 |
 | detail 返回 "Blocked by..."（非 JSON） | **无头模式被抖音风控识别** | 脚本已内置 UA 伪装（HeadlessChrome→Chrome）后导航；
   实测 2026-11-29 加伪装后通过。若风控升级仍拦，加 `--show-browser` 有头重试 |
 | 短链解析出 iesdouyin.com/share/ 页面 | 正常——手机分享重定向到移动分享页 | 脚本从最终 URL 提取 ID（实测通过） |
