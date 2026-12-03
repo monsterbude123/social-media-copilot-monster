@@ -8,8 +8,9 @@
 import dyIcon from "@/assets/icons/dy.png";
 import xhsIcon from "@/assets/icons/xhs.png";
 import ksIcon from "@/assets/icons/ks.png";
+import { getDirectoryHandle } from "@/utils/download-dir";
 import { Separator } from "@/components/ui/separator";
-import { Book, BookText, BookUser, Bug, CircleUser, GitBranch,  MessageSquareMore, MonitorCheck } from "lucide-react";
+import { Book, BookText, BookUser, Bug, CircleUser, FolderCog, FolderOpen, GitBranch, Info, MessageSquareMore, MonitorCheck, Settings } from "lucide-react";
 import ReactDOM from "react-dom/client";
 import { Tabs } from "wxt/browser";
 import { CollapsibleItem, CollapsibleItemProp, Item } from './item';
@@ -72,6 +73,23 @@ const platforms: Platform[] = [
 ];
 
 
+/** 当前配置面板：展示下载目录与命名规则 */
+const ConfigSection = () => {
+    const [dirName, setDirName] = useState<string>();
+    const [version] = useState(() => browser.runtime.getManifest().version);
+
+    useEffect(() => {
+        getDirectoryHandle().then(h => setDirName(h?.name)).catch(() => { });
+    }, []);
+
+    return (<CollapsibleItem icon={FolderCog} title="当前配置" iconClassName="text-sky-600" items={[
+        { icon: FolderOpen, title: `下载目录：${dirName ?? 'Chrome 默认'}` },
+        { icon: Info, title: '组织：按作者分文件夹' },
+        { icon: Info, title: `版本：v${version}` },
+    ]} />);
+};
+
+
 const App = () => {
     const [tab, setTab] = useState<Tabs.Tab>();
     const [platform, setPlatform] = useState<Platform>();
@@ -98,7 +116,9 @@ const App = () => {
                 <Item icon={xhsIcon} title="小红书" onClick={() => window.open("https://www.xiaohongshu.com")} />
                 <Item icon={ksIcon} title="快手" onClick={() => window.open("https://www.kuaishou.com")} />
             </CollapsibleItem>}
+        <ConfigSection />
         <Separator />
+        <Item icon={Settings} title="设置" onClick={() => browser.runtime.openOptionsPage()} />
         <Item icon={GitBranch} title="查看源码" iconClassName="text-violet-600" onClick={() => window.open('https://github.com/iszhouhua/social-media-copilot')} />
         <Item icon={Bug} title="提交反馈" iconClassName="text-rose-600" onClick={() => window.open('https://github.com/iszhouhua/social-media-copilot/issues')} />
     </div>);

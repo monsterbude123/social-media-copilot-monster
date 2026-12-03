@@ -2,6 +2,7 @@ import { CopyButton, CopyOption } from "@/components/copy/copy-button";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { defineSocialMediaCopilotUi } from "@/utils/ui";
+import { parseTags } from "@/utils/fileinfo";
 import { throttle } from "lodash";
 import { toast } from "sonner";
 import { aweme as awemeApi } from "../api";
@@ -29,11 +30,26 @@ export const Component = (props: {
   const handlerDownloadVideo = async () => {
     const aweme = await getAweme();
     const files = getPostMedias(aweme, ["video"]);
+    const meta = {
+      platform: "douyin" as const,
+      contentId: aweme.aweme_id,
+      author: aweme.author?.nickname,
+      title: aweme.desc,
+      tags: parseTags(aweme.desc),
+      originalUrl: location.href,
+      canonicalUrl: `https://www.douyin.com/video/${aweme.aweme_id}`,
+      mediaType: aweme.media_type === 2 ? ("gallery" as const) : ("video" as const),
+    };
     for (const file of files) {
-      await sendMessage("download", {
+      const ok = await sendMessage("download", {
         filename: file.filename,
         url: file.url,
+        meta,
       });
+      if (!ok) {
+        toast.error("下载失败");
+        return;
+      }
     }
     toast.success("下载成功");
   };

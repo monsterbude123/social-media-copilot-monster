@@ -2,6 +2,7 @@ import { CopyButton, CopyOption } from "@/components/copy/copy-button";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { defineSocialMediaCopilotUi } from "@/utils/ui";
+import { parseTags } from "@/utils/fileinfo";
 import { throttle } from "lodash";
 import { toast } from "sonner";
 import { webV1Feed } from "../api/note";
@@ -25,11 +26,26 @@ const Component = (props: {
   const downloadMedia = async () => {
     const noteCard = await getNoteCard();
     const files = getPostMedias(noteCard, ['video']);
+    const meta = {
+      platform: "xhs" as const,
+      contentId: noteCard.note_id,
+      author: noteCard.user?.nickname,
+      title: noteCard.title || noteCard.desc,
+      tags: parseTags(noteCard.desc),
+      originalUrl: location.href,
+      canonicalUrl: `https://www.xiaohongshu.com/explore/${noteCard.note_id}`,
+      mediaType: noteCard.type === 'video' ? ("video" as const) : ("gallery" as const),
+    };
     for (const file of files) {
-      await sendMessage("download", {
+      const ok = await sendMessage("download", {
         filename: file.filename,
         url: file.url,
+        meta,
       });
+      if (!ok) {
+        toast.error("下载失败");
+        return;
+      }
     }
     toast.success("下载成功");
   };

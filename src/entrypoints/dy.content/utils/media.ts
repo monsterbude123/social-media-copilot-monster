@@ -14,7 +14,10 @@ export const postMediaOptions: MediaOption[] = [{
 export function getPostMedias(aweme: DouyinAPI.AwemeDetail, mediaTypes: string[]): TaskDownloadOption[] {
     if (mediaTypes.length === 0) return [];
     const fileInfos: TaskDownloadOption[] = [];
-    const name = `${aweme.aweme_id}/${getSafeFilename(aweme.desc || '无标题')}`;
+    // 文件命名 = 作者\作者-唯一ID（按作者分文件夹，用户选定；
+    // 与 douyin-download 技能同构，两套工具产物互相去重）
+    const authorDir = getSafeFilename(aweme.author?.nickname || '未知作者') || '未知作者';
+    const name = `${authorDir}/${authorDir}-${aweme.aweme_id}`;
     if (mediaTypes.includes('video')) {
         if (aweme.media_type === 2) {
             aweme.images?.forEach((value, index) => {
@@ -27,7 +30,9 @@ export function getPostMedias(aweme: DouyinAPI.AwemeDetail, mediaTypes: string[]
             const addr = aweme.video.play_addr;
             let url = `https://www.douyin.com/aweme/v1/play/?video_id=${addr.uri}`;
             fileInfos.push({
-                filename: `${name}.${aweme.video?.format || 'mp4'}`,
+                // 播放网关返回 video/mp4。原先取 aweme.video.format（值是 "dash"，播放协议名而非容器格式），
+                // Chrome 会因不认识该扩展名而改写文件名，自定义目录写入时则真存成 .dash。
+                filename: `${name}.mp4`,
                 url: url,
                 size: addr.data_size
             });

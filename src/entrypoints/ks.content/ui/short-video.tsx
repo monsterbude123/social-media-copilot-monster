@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { commentListQuery } from "../api/comment-list-query";
 import { throttle } from "lodash";
 import { getPostMedias } from "../utils/media";
+import { parseTags } from "@/utils/fileinfo";
 import { Logo } from "@/components/logo";
 
 export type Props = {
@@ -47,11 +48,26 @@ export const Component = ({ photoId }: Props) => {
     const handlerDownloadVideo = async () => {
         const aweme = await getVideoDetail();
         const files = getPostMedias(aweme, ["video"]);
+        const meta = {
+            platform: "ks" as const,
+            contentId: aweme.photo?.id,
+            author: aweme.author?.name,
+            title: aweme.photo?.caption,
+            tags: parseTags(aweme.photo?.caption),
+            originalUrl: location.href,
+            canonicalUrl: `https://www.kuaishou.com/short-video/${aweme.photo?.id}`,
+            mediaType: "video" as const,
+        };
         for (const file of files) {
-            await sendMessage("download", {
+            const ok = await sendMessage("download", {
                 filename: file.filename,
                 url: file.url,
+                meta,
             });
+            if (!ok) {
+                toast.error("下载失败");
+                return;
+            }
         }
         toast.success("下载成功");
     }

@@ -38,7 +38,11 @@ export function DownloadMedia(props: {
             return;
         }
         for (const option of options) {
-            await sendMessage('download', { filename: option.filename, url: option.url });
+            const ok = await sendMessage('download', { filename: option.filename, url: option.url });
+            if (!ok) {
+                toast.error("下载失败");
+                return;
+            }
         }
         toast.success("下载成功");
         setOpenDialog(false);

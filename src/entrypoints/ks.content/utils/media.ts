@@ -12,7 +12,9 @@ export const postMediaOptions: MediaOption[] = [{
 export function getPostMedias(data: VisionVideoDetail, mediaTypes: string[]): TaskDownloadOption[] {
     if (mediaTypes.length === 0) return [];
     const fileInfos: TaskDownloadOption[] = [];
-    const name = `${data.photo.id}/${getSafeFilename(data.photo.caption || '无标题')}`;
+    // 文件命名 = 作者\作者-唯一ID（按作者分文件夹，与抖音/小红书一致）
+    const authorDir = getSafeFilename(data.author?.name || '未知作者') || '未知作者';
+    const name = `${authorDir}/${authorDir}-${data.photo.id}`;
     if (mediaTypes.includes('video')) {
         fileInfos.push({
             filename: `${name}.mp4`,

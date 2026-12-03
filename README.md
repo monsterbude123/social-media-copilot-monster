@@ -4,7 +4,7 @@
 >
 > 这是基于上游开源项目 [iszhouhua/social-media-copilot](https://github.com/iszhouhua/social-media-copilot) 的衍生版本，沿用其 GPL-3.0 许可证，原始版权归属原作者 Andy Zhou。
 >
-> 本仓库在此基础上做的事：修复抖音网页端改版导致的插件失效、补齐容器化开发环境、提供一键安装脚本与挂载点回归验证脚本。
+> 本仓库在此基础上做的事：修复抖音网页端改版导致的插件失效、补齐容器化开发环境、提供一键安装脚本与挂载点回归验证脚本、沉淀 Agent 直采技能 `social-media-download`（发链接即可让 Agent 直接下载，免装插件）。
 >
 > 本仓库作者：monsterbude123
 
@@ -121,6 +121,45 @@ powershell -ExecutionPolicy Bypass -File .\install-to-chrome.ps1
 
 脚本会关闭当前 Chrome、带调试参数临时重启、装入插件、再以普通方式重新打开。
 装完插件会永久留在你的 Chrome 配置里，以后改了代码重新构建后重跑一次即可覆盖更新。
+
+## 自定义下载目录
+
+默认使用 Chrome 的下载目录。若要采集到 D 盘等指定位置，点插件图标 →「设置」，
+在打开的设置页选择目标目录即可（需授权一次）。
+
+选择后文件写入所选目录，**按作者分文件夹**，文件命名为「作者名-视频ID」：
+
+```
+D:\workspace\ai-video-note\抖音采集\探影之旅\探影之旅-7668629179985923343.mp4
+```
+
+同一作者的作品自动聚在一起，插件与 Agent 下载互相去重。每个作品旁会生成
+同名 `.json` 元数据（作者、标题、标签、原链、下载时间、大小、SHA-256），
+Civitai 式 sidecar——文件夹整体搬移后溯源信息不丢。
+
+技术上用的是 File System Access API：`chrome.downloads.download` 只接受相对于
+Chrome 下载目录的路径，绝对路径会直接报 `Invalid filename`，无法指定到目录之外。
+
+## Agent 采集路线（Skill）
+
+社媒视频下载能力已托管到通用技能合集 **holy-agents-kits**（技能名 `social-media-video-download`）：
+把抖音/B站/百度链接直接发给 Agent，它起独立浏览器（抖音）、调用 yt-dlp（B站），
+或从聚合页埋点提取原链（百度）完成下载——不经插件、不碰日常浏览器会话。
+
+```bash
+npx holy-agents-kits@latest install social-media-video-download --force
+node ~/.agents/skills/social-media-video-download/scripts/download-social.mjs "<链接>"
+```
+
+本仓库保留两份相关技能：
+
+| 技能 | 定位 |
+|---|---|
+| `.agents/skills/social-media-download/` | **备份副本**：与 kit 版做实现对比、kit 不可用时应急回退 |
+| `.agents/skills/social-media-copilot-extension/` | **插件路线**：装扩展进 Chrome、抖音改版 DOM 诊断、构建验证 |
+
+产物约定三处一致：按作者分文件夹 + 同名 `.json` 元数据（作者/标题/标签/原链/大小/SHA-256）
++ 封面，插件与技能互相去重。
 
 ## 抖音挂载点回归验证
 

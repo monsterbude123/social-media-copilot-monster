@@ -17,11 +17,15 @@ build.sh
 
 # 本地工具产生的工作目录，不应入库
 .chrome-cdp
+.chrome-dlprobe
 .chrome-verify
 .chrome-verify2
 .chrome-verify3
 .zcode
 .video_agent
+
+# 本机配置（下载目录等机器特定内容，不入库；示例见技能目录 .env.example）
+.agents/.env
 
 # Editor directories and files
 .vscode/*
@@ -33,3 +37,5 @@ build.sh
 *.njsproj
 *.sln
 *.sw?
+# 技能本地配置（下载目录等机器特定内容，不入库；示例见 .env.example）
+.agents/skills/*/.env
