@@ -142,14 +142,24 @@ Chrome 下载目录的路径，绝对路径会直接报 `Invalid filename`，无
 
 ## Agent 采集路线（Skill）
 
-本仓库同时承载 Agent 直采技能 `social-media-download`（`.agents/skills/`）：
-把抖音/B站链接直接发给 Agent，它起独立浏览器（抖音）或调用 yt-dlp（B站）完成下载，
-不经插件、不碰日常浏览器会话。与插件是平行的两套使用方式——手机上发链接走 Agent，
-电脑上自己刷走插件；产物同路径同命名（作者文件夹 + 元数据 sidecar），互相去重。
+社媒视频下载能力已托管到通用技能合集 **holy-agents-kits**（技能名 `social-media-video-download`）：
+把抖音/B站/百度链接直接发给 Agent，它起独立浏览器（抖音）、调用 yt-dlp（B站），
+或从聚合页埋点提取原链（百度）完成下载——不经插件、不碰日常浏览器会话。
 
 ```bash
-node .agents/skills/social-media-download/scripts/download-social.mjs "<链接>"
+npx holy-agents-kits@latest install social-media-video-download --force
+node ~/.agents/skills/social-media-video-download/scripts/download-social.mjs "<链接>"
 ```
+
+本仓库保留两份相关技能：
+
+| 技能 | 定位 |
+|---|---|
+| `.agents/skills/social-media-download/` | **备份副本**：与 kit 版做实现对比、kit 不可用时应急回退 |
+| `.agents/skills/social-media-copilot-extension/` | **插件路线**：装扩展进 Chrome、抖音改版 DOM 诊断、构建验证 |
+
+产物约定三处一致：按作者分文件夹 + 同名 `.json` 元数据（作者/标题/标签/原链/大小/SHA-256）
++ 封面，插件与技能互相去重。
 
 ## 抖音挂载点回归验证
 

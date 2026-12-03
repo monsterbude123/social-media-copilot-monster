@@ -6,8 +6,9 @@ Instagram、TikTok、SoundCloud、各类新闻站……），每站点一个 ext
 
 本机环境事实：
 
-- yt-dlp：`D:\opt\user\yt-dlp.exe`（PATH 可见，`where yt-dlp` 能找到），独立 exe，支持 `yt-dlp -U` 自更新
-- ffmpeg：`D:\development\ffmpeg-full_build\bin\ffmpeg.exe`（PATH 可见）——DASH 音视频合流必需
+- **yt-dlp**：独立可执行文件，PATH 可见即用（`where yt-dlp` / `which yt-dlp` 都能找到）；
+  找不到时用 `YT_DLP_PATH` 指定完整路径；支持 `yt-dlp -U` 自更新
+- **ffmpeg**：PATH 可见即用——DASH 音视频合流必需它
 - 版本以 `engine-check` 子命令或 `yt-dlp --version` 实时输出为准
 
 ## 新平台扩展判断流程（第一反应）
@@ -30,7 +31,7 @@ Instagram、TikTok、SoundCloud、各类新闻站……），每站点一个 ext
 ```bash
 # 下载最佳画质（h264+aac 优先保证 mp4 兼容），作者文件夹命名
 yt-dlp -S "res,vcodec:h264,acodec:aac" --merge-output-format mp4 \
-  -P "D:\目标目录" -o "%(uploader|未知作者)s/%(uploader|未知作者)s-%(id)s.%(ext)s" "<链接>"
+  -P "<下载目录>" -o "%(uploader|未知作者)s/%(uploader|未知作者)s-%(id)s.%(ext)s" "<链接>"
 
 # 只看元数据不下载（--print 自带 simulate）
 yt-dlp --print "%(title)s|%(uploader)s|%(duration)s|%(id)s" "<链接>"
@@ -50,7 +51,7 @@ yt-dlp --playlist-items 3 "<链接>"      # 只下第 3 P
 yt-dlp --playlist-items 1-5 "<链接>"    # 区间
 
 # 登录态（手动导出的 cookies.txt；见红线）
-yt-dlp --cookies "D:\path\cookies.txt" ...
+yt-dlp --cookies "<手动导出的 cookies.txt 路径>" ...
 
 # 引擎自更新（站点改版批量失败时的第一动作）
 yt-dlp -U

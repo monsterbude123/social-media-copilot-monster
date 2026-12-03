@@ -57,12 +57,12 @@
 
 **直接执行下面的命令，不要先读脚本源码**；命令报错或输出不符合预期时才读源码。
 
-脚本：本技能目录的 `scripts/probe-dom.mjs`（Node ESM ≥ 20.12，零依赖）。
+脚本：本技能目录的 `scripts/probe-dom.mjs`（Node ESM ≥ 22，零依赖）。
 
 ```bash
 # 1) 起一个带调试端口的 Chrome 并装入扩展（本技能 extension-tools.mjs）
 node .agents/skills/social-media-download/scripts/extension-tools.mjs \
-     load --ext "D:/workspace/apps/social-media-copilot/output/chrome-mv3" \
+     load --ext "output/chrome-mv3" \
      --port 9444 --url "https://www.douyin.com/video/<作品ID>"
 
 # 2) 探测当前已开着的抖音页面的 DOM 事实

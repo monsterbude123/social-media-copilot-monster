@@ -63,7 +63,7 @@
 
 **直接执行下面的命令，不要先读脚本源码**；命令报错或输出不符合预期时才读源码。
 
-脚本：本技能目录的 `scripts/extension-tools.mjs`（Node ESM ≥ 20.12，零依赖）。
+脚本：本技能目录的 `scripts/extension-tools.mjs`（Node ESM ≥ 22，零依赖）。
 四个子命令：`load` / `list` / `verify` / `install`。
 
 ```bash

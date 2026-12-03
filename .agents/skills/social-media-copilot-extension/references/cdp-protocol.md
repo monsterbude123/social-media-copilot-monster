@@ -148,7 +148,7 @@ chrome.exe \
   --remote-debugging-port=9444 \
   --remote-debugging-address=127.0.0.1 \
   --enable-unsafe-extension-debugging \
-  --user-data-dir="C:/Users/<用户>/AppData/Local/Google/Chrome/User Data"
+  --user-data-dir="<本机用户目录>/AppData/Local/Google/Chrome/User Data"
 ```
 
 | 参数 | 为什么必须有 |
@@ -168,10 +168,10 @@ chrome.exe \
 数组传参时元素不加引号直接拼接，命令行变成：
 
 ```
---user-data-dir=C:\...\Chrome\User Data
+--user-data-dir=C:\...\Chrome\User Data <!-- doc-hygiene:allow -->
 ```
 
-Chrome 把它解析成 `--user-data-dir=C:\...\Chrome\User` + 一个位置参数 `Data`，
+Chrome 把它解析成 `--user-data-dir=C:\...\Chrome\User` + 一个位置参数 `Data`， <!-- doc-hygiene:allow -->
 后者被当作要打开的网址——**新建了一个空 profile**，同时 target 列表里
 出现一个 `http://data/` 页面。
 
@@ -204,7 +204,7 @@ content script 不注入、`Secure Preferences` 里查不到扩展记录——
 命令行看起来完全正确，lockfile 也正常，就是端口不监听。
 
 Node 启动的 Chrome 命令行里可执行文件路径是正斜杠
-（`"C:/Program Files/..."`），PowerShell 是反斜杠。改成反斜杠也没解决。
+（`"C:/Program Files/..."`），PowerShell 是反斜杠。改成反斜杠也没解决。 <!-- doc-hygiene:allow -->
 
 结论：别纠结原因，直接用 PowerShell 起 Chrome，Node 只做 CDP 通信：
 
@@ -217,7 +217,7 @@ execSync(
 ```
 
 **参数引号不要手动加**：Node 的 spawn 会自动给含空格的参数加引号，
-手动加会变成双重转义（`"--user-data-dir=\"C:\...\""`），Chrome 解析失败。
+手动加会变成双重转义（`"--user-data-dir=\"C:\...\""`），Chrome 解析失败。 <!-- doc-hygiene:allow -->
 
 ## 扩展 ID 是稳定的
 

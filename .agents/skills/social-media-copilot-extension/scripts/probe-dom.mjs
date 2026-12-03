@@ -6,6 +6,7 @@
  *       以及接口层的连通性（四个接口各返回什么）。
  *
  * stdout 只输出一行 JSON；日志走 stderr；成功退出 0、失败退出 1。
+ * Node ESM >= 22（脚本用全局 WebSocket）。
  *
  * 前置：Chrome 需带调试端口启动且已装入扩展。
  *   node .agents/skills/social-media-download/scripts/extension-tools.mjs \
@@ -23,6 +24,12 @@ const URL_MATCH = opt("--url", "douyin.com");
 const EXT_ID = opt("--ext-id", "");
 
 const log = (...a) => console.error("[probe-dom]", ...a);
+
+// 运行时前置检查（Node >= 22 与全局 WebSocket）——别让 Agent 读源码猜
+if (typeof WebSocket === "undefined") {
+  console.error("[probe-dom] 需要 Node >= 22（脚本用全局 WebSocket），当前 " + process.version);
+  process.exit(1);
+}
 const reply = (payload, code = 0) => {
   process.stdout.write(JSON.stringify(payload) + "\n");
   process.exit(code);

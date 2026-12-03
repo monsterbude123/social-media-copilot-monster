@@ -100,7 +100,7 @@ async function selfTest() {
 
 // 仅在直接执行时跑自测（被 import 时不跑）。
 // 注意：不能用 import.meta.url === `file://${argv[1]}` 判断——Windows 下
-// file URL 是 file:///D:/...（三斜杠），拼出来是 file://D:/...（两斜杠），
+// file URL 在 Windows 上是三斜杠（形如 file:///加盘符路径），拼出来的是两斜杠，
 // 永远不相等，自测会静默不跑（看着像通过，其实什么都没测）。
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   selfTest();

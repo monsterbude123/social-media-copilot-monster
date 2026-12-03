@@ -6,7 +6,7 @@
 
 ```bash
 # 容器内构建，产物输出到宿主的 output/chrome-mv3（bind mount，无需拷贝）
-docker run --rm -v "D:/workspace/apps/social-media-copilot:/work" -w /work \
+docker run --rm -v "$PWD:/work" -w /work \
   node:22-alpine sh -c '
     npm i -g pnpm@12 --silent
     pnpm install --allow-build esbuild --allow-build spawn-sync
@@ -87,7 +87,7 @@ const sendMessage: typeof import('/work/src/utils/messaging')['sendMessage']
 ## 类型检查
 
 ```bash
-docker run --rm -v "D:/workspace/apps/social-media-copilot:/work" -w /work \
+docker run --rm -v "$PWD:/work" -w /work \
   node:22-alpine sh -c 'npm i -g pnpm@12 --silent && pnpm compile'
 ```
 
@@ -146,7 +146,7 @@ gh api repos/<owner>/<repo>/pulls -X POST \
 ### 误判教训：先自证测量通道干净
 
 曾花数小时断言「重启后扩展不加载」，根因是验证用的调试实例
-`--user-data-dir=C:\...\User Data`（路径含空格）被拆分，Chrome 实际跑在
+`--user-data-dir=C:\...\User Data`（路径含空格）被拆分，Chrome 实际跑在 <!-- doc-hygiene:allow -->
 新建的空 profile 上。铁证：target 列表出现 `http://data/` 页面。
 断言「X 没生效」前，先确认测量工具指向正确的对象。
 
@@ -161,7 +161,7 @@ Chrome 用户数据目录下有多个 profile。`Local State` 里 `profile.last_
 ```bash
 node -e "
 const fs=require('fs');
-const base='C:/Users/<用户>/AppData/Local/Google/Chrome/User Data';
+const base = process.env.USERPROFILE + '/AppData/Local/Google/Chrome/User Data';  // 按本机用户目录取
 for(const d of fs.readdirSync(base)){
   const p=base+'/'+d+'/Secure Preferences';
   if(!fs.existsSync(p)) continue;
